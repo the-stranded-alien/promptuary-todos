@@ -71,7 +71,7 @@ export const CalendarView = () => {
   return (
     <div className="flex-1 overflow-auto p-4 cal-view" role="region" aria-labelledby="cal-title" tabIndex={-1}>
       <div className="flex items-center justify-between mb-4 gap-2">
-        <h1 id="cal-title" style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.3rem' }}>
+        <h1 id="cal-title" className="view-title">
           {MONTHS[month]} {year}
         </h1>
         <div className="flex items-center gap-1">
@@ -122,7 +122,7 @@ export const CalendarView = () => {
                               type="button"
                               className="cal-task"
                               data-done={t.completed || undefined}
-                              title={t.title}
+                              data-tooltip={t.title}
                               tabIndex={-1}
                               onClick={() => openTask(t.id)}
                             >

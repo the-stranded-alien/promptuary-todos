@@ -162,7 +162,7 @@ export const TaskDetail = ({ onClose }) => {
             onClick={() => task.completed ? uncompleteTask(task.id) : completeTask(task.id)}
             aria-pressed={task.completed}
             style={{
-              background: task.completed ? tint('var(--success)', 12) : 'var(--bg-card)',
+              background: task.completed ? tint('var(--success)', 12) : 'var(--surface)',
               color: task.completed ? 'var(--success)' : 'var(--text-2)',
               border: '1px solid',
               borderColor: task.completed ? tint('var(--success)', 35) : 'var(--border)',
@@ -195,7 +195,7 @@ export const TaskDetail = ({ onClose }) => {
                 style={{
                   fontSize: '.75rem',
                   padding: '4px 6px',
-                  background: task.priority === value ? tint(color) : 'var(--bg-card)',
+                  background: task.priority === value ? tint(color) : 'var(--surface)',
                   color: task.priority === value ? color : 'var(--text-3)',
                   border: `1px solid ${task.priority === value ? tint(color, 40) : 'var(--border)'}`,
                   fontWeight: task.priority === value ? 600 : 400,
@@ -257,8 +257,8 @@ export const TaskDetail = ({ onClose }) => {
           <h3 className="detail-label" id="detail-tags">Tags</h3>
           <div className="mt-1 relative">
             <div
-              className="tag-input flex flex-wrap gap-1 p-2 rounded-lg cursor-text min-h-8"
-              style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
+              className="tag-input flex flex-wrap gap-1 p-2 rounded-sm cursor-text min-h-8"
+              style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
               onClick={() => setShowTagDropdown(true)}
               role="group"
               aria-labelledby="detail-tags"
@@ -296,8 +296,8 @@ export const TaskDetail = ({ onClose }) => {
                 id="detail-tag-options"
                 role="group"
                 aria-label="Tags"
-                className="absolute z-10 w-full mt-1 rounded-xl py-1"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)', maxHeight: 200, overflowY: 'auto' }}
+                className="absolute z-10 w-full mt-1 rounded-md py-1"
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)', maxHeight: 200, overflowY: 'auto' }}
                 onMouseDown={e => e.preventDefault()}
                 onKeyDown={e => {
                   const opts = [...e.currentTarget.querySelectorAll('.tag-option')]
@@ -384,7 +384,7 @@ export const TaskDetail = ({ onClose }) => {
               onClick={handleTimerToggle}
             />
             {isTimerRunning && (
-              <span role="status" style={{ color: 'var(--accent)', fontSize: '.75rem' }} className="anim-pulse-glow">
+              <span role="status" style={{ color: 'var(--accent-ink)', fontSize: '.75rem' }} className="anim-pulse-glow">
                 Running
               </span>
             )}
@@ -409,8 +409,8 @@ export const TaskDetail = ({ onClose }) => {
           </div>
           {showPreview ? (
             <div
-              className="markdown-preview rounded-lg p-3"
-              style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', minHeight: 80, fontSize: '.875rem', color: 'var(--text-2)' }}
+              className="markdown-preview rounded-sm p-3"
+              style={{ background: 'var(--surface)', border: '1px solid var(--border)', minHeight: 80, fontSize: '.875rem', color: 'var(--text-2)' }}
               dangerouslySetInnerHTML={{ __html: renderMarkdown(task.notes) || '<span style="color:var(--text-4);font-style:italic">No notes</span>' }}
             />
           ) : (
@@ -431,7 +431,7 @@ export const TaskDetail = ({ onClose }) => {
           <h3 className="detail-label" id="detail-subtasks">Subtasks ({subtasks.length})</h3>
           <div className="mt-1 space-y-1">
             {subtasks.map(sub => (
-              <div key={sub.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>
+              <div key={sub.id} className="flex items-center gap-2 px-2 py-1.5 rounded-sm" style={{ background: 'var(--surface)', border: '1px solid var(--border-light)' }}>
                 <button
                   className={`custom-checkbox ${sub.completed ? 'checked' : ''}`}
                   onClick={() => sub.completed ? uncompleteTask(sub.id) : completeTask(sub.id)}

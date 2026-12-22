@@ -61,7 +61,7 @@ export const TaskList = ({ quickAddRef, onEditList, onShare, onImport }) => {
     if (view === 'inbox')     return 'Inbox'
     if (view === 'today')     return 'Today'
     if (view === 'upcoming')  return 'Upcoming'
-    if (view === 'all')       return 'All Tasks'
+    if (view === 'all')       return 'All tasks'
     if (view === 'completed') return 'Completed'
     if (view.startsWith('project:')) {
       const p = projects.find(p => p.id === view.slice(8))
@@ -214,7 +214,7 @@ export const TaskList = ({ quickAddRef, onEditList, onShare, onImport }) => {
       {/* ── View header ──────────────────────────────────── */}
       <div style={{ padding: '20px 20px 0', flexShrink: 0 }}>
         <div className="flex items-center gap-2 mb-4">
-          <h1 style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.4rem' }}>{viewTitle}</h1>
+          <h1 className="view-title">{viewTitle}</h1>
           <span aria-live="polite" style={{ color: 'var(--text-3)', fontSize: '.8rem', flex: 1, fontVariantNumeric: 'tabular-nums' }}>
             {view === 'completed' ? completedTasks.length : activeTasks.length} {(view === 'completed' ? completedTasks.length : activeTasks.length) === 1 ? 'task' : 'tasks'}
           </span>
@@ -223,7 +223,7 @@ export const TaskList = ({ quickAddRef, onEditList, onShare, onImport }) => {
           {activeFilterCount > 0 && (
             <button
               className="tag-chip"
-              style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)', cursor: 'pointer' }}
+              style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)', border: '1px solid var(--accent-border)', cursor: 'pointer' }}
               onClick={() => dispatch({ type: 'CLEAR_FILTERS' })}
               aria-label={`Clear ${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''}`}
               data-tooltip="Clear filters"
@@ -284,7 +284,7 @@ export const TaskList = ({ quickAddRef, onEditList, onShare, onImport }) => {
 
         {/* Filter bar */}
         {showFilters && (
-          <div id="filter-bar" role="group" aria-label="Filters" className="anim-slide-up flex flex-wrap gap-2 mb-4 p-3 rounded-xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          <div id="filter-bar" role="group" aria-label="Filters" className="anim-slide-up flex flex-wrap gap-2 mb-4 p-3 rounded-md" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <select
               value={filters.priority ?? ''}
               onChange={e => dispatch({ type: 'SET_FILTER', filters: { priority: e.target.value === '' ? null : Number(e.target.value) } })}
@@ -331,13 +331,13 @@ export const TaskList = ({ quickAddRef, onEditList, onShare, onImport }) => {
 
       {/* ── Quick add ─────────────────────────────────────── */}
       {showQuickAdd && (
-        <div style={{ padding: '0 12px 2px' }}>
+        <div style={{ padding: '0 20px 2px' }}>
           <QuickAdd inputRef={quickAddRef} defaultProjectId={currentProjectId} defaultDueDate={defaultDueDate} />
         </div>
       )}
 
       {/* ── Task list ─────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto" style={{ padding: '4px 12px 16px' }} onKeyDown={moveTaskFocus}>
+      <div className="flex-1 overflow-y-auto" style={{ padding: '4px 20px 20px' }} onKeyDown={moveTaskFocus}>
 
         {/* Upcoming: grouped by date */}
         {upcomingGroups ? (

@@ -5,6 +5,7 @@ import { Dialog } from '../ui/Dialog.jsx'
 import { Switch } from '../ui/Switch.jsx'
 import { ThemePreview } from './ThemePreview.jsx'
 import { useStore } from '../../store/context.js'
+import { RELEASES } from '../../releases.js'
 import { usePrefs, setPrefs, withThemeTransition } from '../../prefs.js'
 import { availableThemes, getTheme } from '../../themes.js'
 import { useBackup } from '../../hooks/useBackup.js'
@@ -275,12 +276,20 @@ const Storage = ({ onClose }) => {
 
 const About = ({ onOpenHelp, onOpenShortcuts }) => (
   <>
-    <Section title="Todos">
+    <Section title="Promptuary Todos">
       <p className="settings-text">Version {__APP_VERSION__} · built {__BUILD_DATE__}</p>
       <p className="settings-text">
         <strong>Private by default.</strong> Everything runs and is stored in your browser. There’s no server involved: no account, no uploads, no tracking. Backups are files you keep.
       </p>
       <p className="settings-text">Works offline once loaded, and can be installed as an app from your browser’s menu.</p>
+    </Section>
+    <Section title="What’s new">
+      {RELEASES.map(r => (
+        <div key={r.version} className="release">
+          <h4>{r.version} · {r.title}</h4>
+          <ul>{r.notes.map(n => <li key={n}>{n}</li>)}</ul>
+        </div>
+      ))}
     </Section>
     <Section title="Learn more">
       <div className="flex flex-wrap gap-2">

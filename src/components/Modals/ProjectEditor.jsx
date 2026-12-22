@@ -45,8 +45,8 @@ export const ProjectEditor = ({ project, onClose }) => {
         <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>{project ? 'Save' : 'Create'}</button>
       </>}
     >
-      <div className="flex items-center gap-3 mb-5 p-3 rounded-xl" style={{ background: 'var(--bg-surface)' }}>
-        <div className="rounded-lg p-2 flex" style={{ background: tint(color), color: ink(color) }}>
+      <div className="flex items-center gap-3 mb-5 p-3 rounded-md" style={{ background: 'var(--surface-2)' }}>
+        <div className="rounded-sm p-2 flex" style={{ background: tint(color), color: ink(color) }}>
           <IconComp size={20} />
         </div>
         <span style={{ color: 'var(--text-1)', fontWeight: 600 }}>{name || 'Project name'}</span>
@@ -83,7 +83,7 @@ export const ProjectEditor = ({ project, onClose }) => {
               style={{
                 border: `1px solid ${on ? 'var(--accent-border)' : 'transparent'}`,
                 background: on ? 'var(--accent-soft)' : 'transparent',
-                color: on ? 'var(--accent)' : 'var(--text-2)',
+                color: on ? 'var(--accent-ink)' : 'var(--text-2)',
               }}
             >
               <Ic size={16} />

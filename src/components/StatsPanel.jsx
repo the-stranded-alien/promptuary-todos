@@ -4,6 +4,7 @@ import { useStore } from '../store/context.js'
 import { usePrefs } from '../prefs.js'
 import { sessionsSince } from '../utils/pomodoro.js'
 import { formatMinutes } from '../utils/plan.js'
+import { Flame } from '../icons.jsx'
 
 const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
@@ -91,11 +92,11 @@ export const StatsPanel = () => {
 
   return (
     <div className="flex-1 overflow-auto stats-view" role="region" aria-labelledby="stats-title" tabIndex={0}>
-      <h1 id="stats-title" style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.3rem', marginBottom: 24 }}>Statistics</h1>
+      <h1 id="stats-title" className="view-title" style={{ marginBottom: 20 }}>Stats</h1>
 
       <div className="grid gap-4 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
         {/* Completion rate */}
-        <div className="rounded-2xl p-4 flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+        <div className="stat-card">
           <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label={`${Math.round(stats.completionRate * 100)}% of tasks completed`}>
             <circle cx="50" cy="50" r={radius} fill="none" stroke="var(--border)" strokeWidth="8" />
             <circle
@@ -113,47 +114,46 @@ export const StatsPanel = () => {
               {Math.round(stats.completionRate * 100)}%
             </text>
           </svg>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem', marginTop: 8 }}>Completion rate</span>
+          <span className="stat-label">Completion rate</span>
         </div>
 
         {/* Streak */}
-        <div className="rounded-2xl p-4 flex flex-col items-center justify-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div aria-hidden="true" style={{ fontSize: '2.5rem' }}>🔥</div>
-          <div style={{ color: 'var(--text-1)', fontSize: '1.75rem', fontWeight: 700 }}>{stats.streak}</div>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem' }}>Day streak</span>
+        <div className="stat-card">
+          <div className="stat-num" data-feat="warning"><Flame size={22} />{stats.streak}</div>
+          <span className="stat-label">Day streak</span>
         </div>
 
         {/* This week */}
-        <div className="rounded-2xl p-4 flex flex-col items-center justify-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ color: 'var(--accent)', fontSize: '2rem', fontWeight: 700 }}>{stats.completedThisWeek}</div>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem' }}>Completed this week</span>
+        <div className="stat-card">
+          <div className="stat-num">{stats.completedThisWeek}</div>
+          <span className="stat-label">Completed this week</span>
         </div>
 
         {/* Focus sessions */}
-        <div className="rounded-2xl p-4 flex flex-col items-center justify-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ color: 'var(--success)', fontSize: '2rem', fontWeight: 700 }}>{focus.count}</div>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem', textAlign: 'center' }}>Focus sessions this week{focus.minutes ? ` (${formatTime(focus.minutes * 60000)})` : ''}</span>
+        <div className="stat-card">
+          <div className="stat-num">{focus.count}</div>
+          <span className="stat-label">Focus sessions this week{focus.minutes ? ` (${formatTime(focus.minutes * 60000)})` : ''}</span>
         </div>
 
         {/* Estimates vs tracked */}
-        <div className="rounded-2xl p-4 flex flex-col items-center justify-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ color: 'var(--text-1)', fontSize: '1.1rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+        <div className="stat-card">
+          <div className="stat-num stat-num-sm">
             {formatMinutes(estimates.estimated)} <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>vs</span> {formatMinutes(estimates.tracked)}
           </div>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem', textAlign: 'center' }}>
+          <span className="stat-label">
             Estimated vs tracked this week{estimates.count ? ` (${estimates.count} task${estimates.count === 1 ? '' : 's'})` : ''}
           </span>
         </div>
 
         {/* Time tracked */}
-        <div className="rounded-2xl p-4 flex flex-col items-center justify-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ color: 'var(--text-1)', fontSize: '1.5rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{formatTime(stats.timeThisWeek)}</div>
-          <span style={{ color: 'var(--text-3)', fontSize: '.8rem' }}>Time tracked this week</span>
+        <div className="stat-card">
+          <div className="stat-num">{formatTime(stats.timeThisWeek)}</div>
+          <span className="stat-label">Time tracked this week</span>
         </div>
       </div>
 
       {/* Bar chart */}
-      <div className="rounded-2xl p-4" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+      <div className="rounded-md p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
         <h2 id="week-chart" style={{ color: 'var(--text-2)', fontWeight: 600, fontSize: '.9rem', marginBottom: 16 }}>Completions this week</h2>
         <div
           className="flex items-end justify-between gap-2"
@@ -164,9 +164,9 @@ export const StatsPanel = () => {
         >
           {order.map(i => [stats.completedByDay[i], i]).map(([count, i]) => (
             <div key={i} className="flex flex-col items-center gap-1 flex-1">
-              <span style={{ color: 'var(--text-3)', fontSize: '.65rem' }}>{count > 0 ? count : ''}</span>
+              <span style={{ color: 'var(--text-3)', fontSize: '.6875rem' }}>{count > 0 ? count : ''}</span>
               <div
-                className="w-full rounded-t-md chart-bar"
+                className="w-full rounded-t-sm chart-bar"
                 style={{
                   height: count > 0 ? `${Math.round((count / stats.maxCount) * 60)}px` : '4px',
                   background: count > 0 ? 'var(--accent)' : 'var(--border)',
@@ -174,7 +174,7 @@ export const StatsPanel = () => {
                   minHeight: 4,
                 }}
               />
-              <span style={{ color: 'var(--text-3)', fontSize: '.65rem' }}>{DAY_NAMES[i]}</span>
+              <span style={{ color: 'var(--text-3)', fontSize: '.6875rem' }}>{DAY_NAMES[i]}</span>
             </div>
           ))}
         </div>

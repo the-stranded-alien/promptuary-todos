@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "Todos",
+  "name": "Promptuary Todos",
   "short_name": "Todos",
-  "description": "A private, offline-first to-do list. Everything stays in your browser.",
+  "description": "A private to-do list that works offline. Your tasks stay on your device.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
-  "background_color": "#ebecf6",
-  "theme_color": "#6d28d9",
+  "background_color": "#F4F3FA",
+  "theme_color": "#21A98D",
   "categories": ["productivity"],
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

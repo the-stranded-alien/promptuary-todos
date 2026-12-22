@@ -112,7 +112,7 @@ export const FocusMode = ({ onClose }) => {
             type="button"
             className="btn btn-primary"
             onClick={handleDone}
-            style={{ padding: '14px 40px', fontSize: '1rem', borderRadius: 999 }}
+            style={{ padding: '14px 40px', fontSize: '1rem', borderRadius: 'var(--radius-pill)' }}
             aria-describedby="focus-mode-task"
           >
             <CheckCircle2 size={20} /> Done
@@ -124,8 +124,8 @@ export const FocusMode = ({ onClose }) => {
         </div>
       ) : (
         <div className="anim-fade-in flex flex-col items-center gap-4">
-          <CheckCircle2 size={64} style={{ color: 'var(--accent)' }} />
-          <p style={{ color: 'var(--text-1)', fontSize: '1.5rem', fontWeight: 700 }}>All done! <span aria-hidden="true">🎉</span></p>
+          <CheckCircle2 size={64} style={{ color: 'var(--accent-ink)' }} />
+          <p style={{ color: 'var(--text-1)', fontSize: '1.5rem', fontWeight: 700 }}>All done</p>
           <p style={{ color: 'var(--text-3)' }}>You have no remaining tasks.</p>
           <button ref={backRef} type="button" className="btn btn-primary" onClick={onClose}>Back to tasks</button>
         </div>

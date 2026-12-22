@@ -5,8 +5,8 @@ import { THEMES } from '../src/themes.js'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const TEXT = ['--text-1', '--text-2', '--text-3', '--text-4', '--accent', '--danger', '--success', '--warning', '--info']
-const SURFACES = ['--bg-app', '--bg-surface', '--bg-card', 'accent-soft/card', 'accent-soft/surface']
+const TEXT = ['--text-1', '--text-2', '--text-3', '--text-4', '--accent-ink', '--danger', '--success', '--warning', '--info']
+const SURFACES = ['--bg-app', '--surface-3', '--surface-2', '--surface', 'accent-soft/card', 'accent-soft/surface']
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true })
 const page = await browser.newPage()
@@ -32,9 +32,9 @@ for (const theme of THEMES) {
       const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
       const col = (v) => parse(resolve('color', `var(${v})`))
       const bg = (v) => parse(resolve('backgroundColor', `var(${v})`))
-      const card = bg('--bg-card'), surface = bg('--bg-surface')
+      const card = bg('--surface'), surface = bg('--surface-2')
       const surf = {
-        '--bg-app': bg('--bg-app'), '--bg-surface': surface, '--bg-card': card,
+        '--bg-app': bg('--bg-app'), '--surface-3': bg('--surface-3'), '--surface-2': surface, '--surface': card,
         'accent-soft/card': over(bg('--accent-soft'), card), 'accent-soft/surface': over(bg('--accent-soft'), surface),
       }
       const out = []

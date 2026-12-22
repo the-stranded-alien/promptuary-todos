@@ -15,7 +15,7 @@ const STATIC_COMMANDS = [
   { id: 'view-inbox',   label: 'Go to Inbox',       icon: LayoutList, group: 'Views' },
   { id: 'view-plan',    label: 'Go to My day',      icon: Sun,        group: 'Views' },
   { id: 'view-today',   label: 'Go to Today',       icon: Sun,        group: 'Views' },
-  { id: 'view-all',     label: 'Go to All Tasks',   icon: LayoutList, group: 'Views' },
+  { id: 'view-all',     label: 'Go to All tasks',   icon: LayoutList, group: 'Views' },
   { id: 'view-upcoming',label: 'Go to Upcoming',    icon: LayoutList, group: 'Views' },
   { id: 'view-completed',label:'Go to Completed',   icon: CheckSquare,group: 'Views' },
   { id: 'view-stats',   label: 'Go to Stats',       icon: LayoutList, group: 'Views' },

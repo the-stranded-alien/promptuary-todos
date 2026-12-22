@@ -53,7 +53,7 @@ export const PlanView = ({ quickAddRef }) => {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="plan-head">
         <div className="flex items-baseline gap-2 flex-wrap">
-          <h1 style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.4rem' }}>My day</h1>
+          <h1 className="view-title">My day</h1>
           <span style={{ color: 'var(--text-3)', fontSize: '.85rem' }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
         </div>
         <div className="plan-capacity" role="group" aria-label="Planned time">

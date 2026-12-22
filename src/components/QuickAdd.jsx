@@ -1,6 +1,6 @@
 // ── Quick Add bar ──────────────────────────────────────────
 import { useState, useCallback } from 'react'
-import { Plus, Mic, MicOff, Calendar, Flag, Hash, AtSign, RotateCcw } from '../icons.jsx'
+import { Plus, Mic, MicOff, Calendar, Flag, Hash, AtSign, RotateCcw, Clock } from '../icons.jsx'
 import { useStore } from '../store/context.js'
 import { todayISO } from '../utils/dates.js'
 import { firstOccurrence, describeRecurrence } from '../utils/recurrence.js'
@@ -91,17 +91,17 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
   const effectiveDueDate = parsed?.dueDate || (value.trim() ? defaultDueDate : null)
 
   return (
-    <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-light)' }}>
+    <div style={{ padding: '10px 0 12px' }}>
       <div
-        className="quick-add-box flex items-center gap-2 rounded-xl px-3 py-2.5"
+        className="quick-add-box flex items-center gap-2 rounded-md px-3 py-2.5"
         style={{
-          background: 'var(--bg-card)',
+          background: 'var(--surface)',
           border: '1px solid var(--border)',
           boxShadow: 'var(--shadow-sm)',
           transition: 'border-color .15s, box-shadow .15s',
         }}
       >
-        <Plus size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+        <Plus size={15} style={{ color: 'var(--accent-ink)', flexShrink: 0 }} />
         <input
           ref={inputRef}
           value={value}
@@ -145,17 +145,17 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
       {(hasParsed || (value.trim() && defaultDueDate && !parsed?.dueDate)) && (
         <div className="flex items-center gap-1.5 mt-2 px-1 flex-wrap">
           {effectiveDueDate && (
-            <span className="tag-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)' }}>
+            <span className="tag-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)', border: '1px solid var(--accent-border)' }}>
               <Calendar size={10} /> {effectiveDueDate === todayISO() ? 'Today' : effectiveDueDate}
             </span>
           )}
           {parsed?.estimate && (
-            <span className="tag-chip" style={{ background: 'var(--bg-surface)', color: 'var(--text-2)', border: '1px solid var(--border)' }}>
-              ⏱ {formatMinutes(parsed.estimate)}
+            <span className="tag-chip" style={{ background: 'var(--surface-2)', color: 'var(--text-2)', border: '1px solid var(--border)' }}>
+              <Clock size={10} /> {formatMinutes(parsed.estimate)}
             </span>
           )}
           {parsed?.recurring && (
-            <span className="tag-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)' }}>
+            <span className="tag-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)', border: '1px solid var(--accent-border)' }}>
               <RotateCcw size={10} /> {describeRecurrence(parsed.recurring)}
             </span>
           )}
@@ -165,12 +165,12 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
             </span>
           )}
           {parsed?.tags.map(tag => (
-            <span key={tag} className="tag-chip" style={{ background: 'var(--bg-surface)', color: 'var(--text-3)', border: '1px solid var(--border)' }}>
+            <span key={tag} className="tag-chip" style={{ background: 'var(--surface-2)', color: 'var(--text-3)', border: '1px solid var(--border)' }}>
               <Hash size={10} /> {tag}
             </span>
           ))}
           {parsed?.projectName && (
-            <span className="tag-chip" style={{ background: 'var(--bg-surface)', color: 'var(--text-3)', border: '1px solid var(--border)' }}>
+            <span className="tag-chip" style={{ background: 'var(--surface-2)', color: 'var(--text-3)', border: '1px solid var(--border)' }}>
               <AtSign size={10} /> {parsed.projectName}
             </span>
           )}

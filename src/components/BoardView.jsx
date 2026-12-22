@@ -99,7 +99,7 @@ export const BoardView = () => {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="board-head">
-        <h1 style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.4rem' }}>Board</h1>
+        <h1 className="view-title">Board</h1>
         <div className="segmented" role="radiogroup" aria-label="Columns by">
           {GROUPS.map(([v, l]) => (
             <button key={v} type="button" role="radio" aria-checked={by === v} onClick={() => setPrefs({ boardGroup: v })}>{l}</button>
@@ -164,7 +164,7 @@ export const BoardView = () => {
                             <span className="board-card-meta">
                               {t.dueDate && <span style={{ color: overdue ? 'var(--danger)' : undefined }}><Calendar size={10} /> {overdue && <span className="sr-only">Overdue, </span>}{fmtDate(t.dueDate)}</span>}
                               {t.recurring && <span><RotateCcw size={10} /> {describeRecurrence(t.recurring, t.dueDate)}</span>}
-                              {tags.map(g => <span key={g.id} className="tag-chip" style={{ background: tint(g.color), color: ink(g.color), fontSize: '.62rem', padding: '0 6px' }}>#{g.name}</span>)}
+                              {tags.map(g => <span key={g.id} className="tag-chip" style={{ background: tint(g.color), color: ink(g.color), fontSize: '.6875rem', padding: '0 6px' }}>#{g.name}</span>)}
                             </span>
                           </button>
                           <MenuButton

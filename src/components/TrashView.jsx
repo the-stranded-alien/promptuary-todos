@@ -34,7 +34,7 @@ export const TrashView = () => {
   return (
     <div className="flex-1 overflow-y-auto" style={{ padding: '20px' }}>
       <div className="flex items-center gap-2 mb-2 flex-wrap">
-        <h1 style={{ color: 'var(--text-1)', fontWeight: 700, fontSize: '1.4rem' }}>Trash</h1>
+        <h1 className="view-title">Trash</h1>
         <span aria-live="polite" style={{ color: 'var(--text-3)', fontSize: '.8rem', flex: 1 }}>{roots.length} {roots.length === 1 ? 'item' : 'items'}</span>
         {roots.length > 0 && (
           <button type="button" className="btn btn-danger" data-feat="danger" onClick={() => setConfirm({ kind: 'all' })}>

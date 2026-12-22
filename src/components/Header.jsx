@@ -1,6 +1,6 @@
 // ── Header ─────────────────────────────────────────────────
 import { useRef, useEffect } from 'react'
-import { Search, Command, HelpCircle, Download, Upload, CheckSquare, PanelLeftClose, PanelLeft, X, Settings, Calendar } from '../icons.jsx'
+import { Search, Command, HelpCircle, Download, Upload, PanelLeftClose, PanelLeft, X, Settings, Calendar } from '../icons.jsx'
 import { useStore } from '../store/context.js'
 import { usePrefs, setPrefs, resolvedTheme, withThemeTransition } from '../prefs.js'
 import { useBackup } from '../hooks/useBackup.js'
@@ -40,12 +40,10 @@ export const Header = ({ onOpenHelp, onOpenSettings, onOpenCommandPalette, sideb
           aria-expanded={sidebarVisible}
           tooltipAlign="start"
         />
-        <div className="flex items-center gap-2">
-          <div className="logo-tile rounded-lg p-1.5 flex">
-            <CheckSquare size={15} variant="filled" />
-          </div>
-          <span className="logo-text">Todos</span>
-        </div>
+        <span className="lockup">
+          <img src="/promptuary-mark.svg" alt="Promptuary Todos" width="28" height="28" />
+          <span className="lockup-text" aria-hidden="true"><b>Promptuary</b> <span>Todos</span></span>
+        </span>
       </div>
 
       <div className="header-search relative" role="search" aria-label="Search tasks">

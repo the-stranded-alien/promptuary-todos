@@ -2,7 +2,7 @@
 import { useMemo, useState, useCallback } from 'react'
 import {
   Inbox, Sun, CalendarDays, LayoutList, CheckCircle2, Calendar, BarChart3,
-  Plus, Folder, ChevronDown, ChevronRight, Pencil, PROJECT_ICONS, Trash2, Filter, Board, MyDay,
+  Plus, Folder, ChevronDown, ChevronRight, Pencil, PROJECT_ICONS, Trash2, Filter, Board, MyDay, Lock,
 } from '../icons.jsx'
 import { useStore } from '../store/context.js'
 import { todayISO, addDaysISO } from '../utils/dates.js'
@@ -20,7 +20,7 @@ const VIEWS = [
   { id: 'today',     label: 'Today',     icon: 'Sun' },
   { id: 'plan',      label: 'My day',    icon: 'MyDay' },
   { id: 'upcoming',  label: 'Upcoming',  icon: 'CalendarDays' },
-  { id: 'all',       label: 'All Tasks', icon: 'LayoutList' },
+  { id: 'all',       label: 'All tasks', icon: 'LayoutList' },
   { id: 'completed', label: 'Completed', icon: 'CheckCircle2' },
   { id: 'board',     label: 'Board',     icon: 'Board' },
   { id: 'calendar',  label: 'Calendar',  icon: 'Calendar' },
@@ -109,41 +109,19 @@ export const Sidebar = ({ onNewProject, onEditProject, onNewTag, onEditTag, onEd
           return (
             <button
               key={id}
-              className="sidebar-view w-full flex items-center gap-2.5 px-3 rounded-lg text-left transition-colors"
+              className="sidebar-view"
               aria-current={active ? 'page' : undefined}
-              style={{
-                paddingBlock: 'var(--nav-py)',
-                background: active ? 'var(--accent-soft)' : 'transparent',
-                color: active ? 'var(--accent)' : 'var(--text-2)',
-                fontWeight: active ? 600 : 400,
-                fontSize: '.875rem',
-                border: 'none',
-                cursor: 'pointer',
-              }}
               onClick={() => setView(id)}
             >
               <Ic size={15} style={{ flexShrink: 0 }} />
               <span className="flex-1">{label}</span>
-              {count > 0 && (
-                <span style={{
-                  background: active ? 'var(--accent)' : 'var(--bg-card)',
-                  color: active ? 'var(--on-accent)' : 'var(--text-3)',
-                  borderRadius: 99,
-                  fontSize: '.7rem',
-                  fontWeight: 600,
-                  padding: '1px 6px',
-                  minWidth: 20,
-                  textAlign: 'center',
-                }}>
-                  {count}<span className="sr-only"> open tasks</span>
-                </span>
-              )}
+              {count > 0 && <span className="sidebar-count">{count}<span className="sr-only"> open tasks</span></span>}
             </button>
           )
         })}
       </section>
 
-      <div style={{ height: 1, background: 'var(--border)', margin: '0 12px 12px' }} />
+      <div className="sidebar-sep" />
 
       {/* ── Projects ────────────────────────── */}
       <section className="px-2 mb-4" aria-label="Projects">
@@ -193,7 +171,7 @@ export const Sidebar = ({ onNewProject, onEditProject, onNewTag, onEditTag, onEd
         )}
       </section>
 
-      <div style={{ height: 1, background: 'var(--border)', margin: '0 12px 12px' }} />
+      <div className="sidebar-sep" />
 
       {/* ── Smart lists ─────────────────────── */}
       <section className="px-2 mb-4" aria-label="Smart lists">
@@ -225,7 +203,7 @@ export const Sidebar = ({ onNewProject, onEditProject, onNewTag, onEditTag, onEd
         )}
       </section>
 
-      <div style={{ height: 1, background: 'var(--border)', margin: '0 12px 12px' }} />
+      <div className="sidebar-sep" />
 
       {/* ── Tags ────────────────────────────── */}
       <section className="px-2" aria-label="Tags">
@@ -265,10 +243,9 @@ export const Sidebar = ({ onNewProject, onEditProject, onNewTag, onEditTag, onEd
       </section>
 
       {/* ── Privacy note ─────────────────────────── */}
-      <div className="mt-auto px-4 py-3">
-        <p style={{ color: 'var(--text-4)', fontSize: '.65rem', lineHeight: 1.5 }}>
-          All data stays in your browser. Nothing is ever sent anywhere.
-        </p>
+      <div className="sidebar-foot">
+        <p><Lock size={12} /> <span>Runs on your device. Nothing is uploaded.</span></p>
+        <a href="https://promptuary.in" target="_blank" rel="noopener">More Promptuary apps</a>
       </div>
     </nav>
   )

@@ -241,7 +241,7 @@ export const TaskRow = ({
               </span>
             )}
             {task.reminder && (task.reminder.mode === 'at' || task.dueDate) && !task.completed && (
-              <span className="task-meta-item" title={describeReminder(task)}>
+              <span className="task-meta-item" data-tooltip={describeReminder(task)}>
                 <Bell size={10} /><span className="sr-only">Reminder: {describeReminder(task)}</span>
               </span>
             )}
@@ -251,12 +251,12 @@ export const TaskRow = ({
               </span>
             )}
             {tagObjs.map(tag => (
-              <span key={tag.id} className="tag-chip" style={{ background: tint(tag.color), color: ink(tag.color), fontSize: '.65rem', padding: '1px 6px' }}>
+              <span key={tag.id} className="tag-chip" style={{ background: tint(tag.color), color: ink(tag.color), fontSize: '.6875rem', padding: '1px 6px' }}>
                 #{tag.name}
               </span>
             ))}
             {timerDisplay && (
-              <span className="timer-digits task-meta-item" style={{ color: isTimerRunning ? 'var(--accent)' : undefined }}>
+              <span className="timer-digits task-meta-item" style={{ color: isTimerRunning ? 'var(--accent-ink)' : undefined }}>
                 {isTimerRunning ? `Timer running: ${timerDisplay}` : `${timerDisplay} tracked`}
               </span>
             )}

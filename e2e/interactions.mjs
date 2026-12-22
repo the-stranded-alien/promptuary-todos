@@ -16,6 +16,15 @@ const check = async (name, fn) => {
   try { await fn(); results.push(`✔ ${name}`) } catch (e) { results.push(`✘ ${name}: ${e.message.split('\n').slice(0, process.env.DEBUG ? 24 : 1).join('\n   ')}`) }
 }
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
+// Tasks are saved a moment after they appear; wait for that before a reload
+const saved = (p, n) => p.waitForFunction(count => new Promise(res => {
+  const req = indexedDB.open('todos-db')
+  req.onerror = () => res(false)
+  req.onsuccess = () => {
+    const c = req.result.transaction('tasks').objectStore('tasks').count()
+    c.onsuccess = () => { req.result.close(); res(c.result >= count) }
+  }
+}), n, { timeout: 5000 })
 const active = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.trim().slice(0, 40) || document.activeElement?.tagName)
 const onScreen = (sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }, sel)
 
@@ -327,7 +336,6 @@ await check('settings: features and workspace options take effect', async () => 
   await page.keyboard.press('Escape')
   assert(await page.getByRole('button', { name: 'Start timer' }).count() === 0, 'timer buttons still shown')
   await page.keyboard.press('Control+,')
-  await dlg.getByRole('switch', { name: /Time tracking/ }).waitFor().catch(() => {})
   await dlg.getByRole('tab', { name: 'Features' }).click()
   await dlg.getByRole('switch', { name: /Time tracking/ }).check()
   await dlg.getByRole('tab', { name: 'Workspace' }).click()
@@ -682,6 +690,7 @@ await check('my day: nudge, suggestions, estimates, overbooked, timeline (select
   await q.waitFor()
   await q.fill('Fix the leak yesterday'); await q.press('Enter')
   await q.fill('Email the team ~30m'); await q.press('Enter')
+  await saved(p, 2)
   // nudge appears once a day on the next start
   await p.reload(); await q.waitFor()
   await p.getByRole('status').getByText(/Plan your day\?/).waitFor()

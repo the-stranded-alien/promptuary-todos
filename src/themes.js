@@ -3,8 +3,8 @@
 // "Additional themes" is on. Classes go on <html>.
 
 export const THEMES = [
-  { id: 'light',        label: 'Light',        dark: false, swatch: ['#ffffff', '#6d28d9'] },
-  { id: 'dark',         label: 'Dark',         dark: true,  swatch: ['#1e1f33', '#a78bfa'] },
+  { id: 'light',        label: 'Light',        dark: false, swatch: ['#FFFFFF', '#21A98D'] },
+  { id: 'dark',         label: 'Dark',         dark: true,  swatch: ['#16142A', '#21A98D'] },
   { id: 'sepia',        label: 'Sepia',        dark: false, swatch: ['#fbf6ec', '#9a5212'] },
   { id: 'ocean',        label: 'Ocean',        dark: true,  extra: true, swatch: ['#13293f', '#38bdf8'] },
   { id: 'forest',       label: 'Forest',       dark: false, extra: true, swatch: ['#fbfdf9', '#2f7d32'] },

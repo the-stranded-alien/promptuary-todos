@@ -13,9 +13,9 @@ const jobs = [
 const browser = await chromium.launch({ executablePath: CHROME, headless: true })
 for (const [src, out, size] of jobs) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
-  const svg = readFileSync(src, 'utf8').replace('<svg ', `<svg width="${size}" height="${size}" `)
+  const svg = readFileSync(src, 'utf8').replace(/<svg ([^>]*)>/, (_, a) => `<svg width="${size}" height="${size}" ${a.replace(/ ?\b(width|height)="[^"]*"/g, '')}>`)
   await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`)
-  await page.locator('svg').screenshot({ path: out, omitBackground: true })
+  await page.locator('svg').first().screenshot({ path: out, omitBackground: true })
   await page.close()
   console.log('wrote', out)
 }
