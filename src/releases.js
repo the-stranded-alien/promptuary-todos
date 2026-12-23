@@ -1,6 +1,15 @@
 // ── Release notes, newest first (Settings → Versions). Four notes at most ─────────
 export const RELEASES = [
   {
+    version: '0.4.0',
+    date: '2026-12-23',
+    title: 'Undo and timers you can trust',
+    notes: [
+      'Pressing Undo right after a change always undoes that change, even while it’s still being saved.',
+      'Task timers count from the moment you press Start.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-23',
     title: 'Safer data, and the same Settings as every app',

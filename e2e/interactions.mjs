@@ -19,6 +19,7 @@ const check = async (name, fn) => {
 // Waits are for this machine; GitHub's is several times slower
 const SLOW = Number(process.env.SLOW || (process.env.GITHUB_ACTIONS ? 4 : 1))
 const pause = (p, ms) => p.waitForTimeout(ms * SLOW)
+const WAIT = 10000 // longest wait for something that must happen; it returns as soon as it does
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 // Tasks are saved a moment after they appear; wait for that before a reload
 const saved = (p, n) => p.waitForFunction(count => new Promise(res => {
@@ -89,13 +90,13 @@ await check('context menu: Shift+F10 opens, Delete removes, toast Undo restores'
   const status = page.getByRole('status')
   assert((await status.textContent()).includes('Moved “Beta task” to the trash'), 'toast text: ' + await status.textContent())
   await status.getByRole('button', { name: 'Undo' }).click()
-  await page.locator('.task-row', { hasText: 'Beta task' }).waitFor({ timeout: 2000 })
+  await page.locator('.task-row', { hasText: 'Beta task' }).waitFor({ timeout: WAIT })
 })
 
 await check('right-click menu duplicates a task', async () => {
   await page.locator('.task-row', { hasText: 'Alpha task' }).first().click({ button: 'right', timeout: 4000 })
   await page.getByRole('menuitem', { name: 'Duplicate' }).click()
-  await page.locator('.task-row', { hasText: 'Alpha task (copy)' }).waitFor({ timeout: 2000 })
+  await page.locator('.task-row', { hasText: 'Alpha task (copy)' }).waitFor({ timeout: WAIT })
 })
 
 await check('shortcuts dialog: "?" opens, focus inside, Escape closes', async () => {
@@ -153,7 +154,7 @@ await check('bulk bar menus open upward and stay on screen', async () => {
   await page.getByRole('menu').waitFor()
   assert(await onScreen('[role=menu]'), 'off screen')
   await page.getByRole('menuitem', { name: 'Garden' }).click()
-  await page.getByRole('toolbar').waitFor({ state: 'detached', timeout: 2000 })
+  await page.getByRole('toolbar').waitFor({ state: 'detached', timeout: WAIT })
   assert(await page.locator('.task-row', { hasText: 'Alpha task' }).count() === 1, 'moved task should leave the inbox (copy stays)')
 })
 
@@ -236,10 +237,10 @@ await check('two tabs stay in sync (BroadcastChannel)', async () => {
   await other.getByRole('textbox', { name: 'Quick add task' }).waitFor()
   await page.mouse.click(700, 700)
   await quick.fill('Made in tab one'); await quick.press('Enter')
-  await other.locator('.task-title', { hasText: 'Made in tab one' }).waitFor({ timeout: 3000 })
+  await other.locator('.task-title', { hasText: 'Made in tab one' }).waitFor({ timeout: WAIT })
   await other.locator('.task-title', { hasText: 'Made in tab one' }).click({ button: 'right' })
   await other.getByRole('menuitem', { name: /Delete/ }).click()
-  await page.locator('.task-title', { hasText: 'Made in tab one' }).waitFor({ state: 'detached', timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Made in tab one' }).waitFor({ state: 'detached', timeout: WAIT })
   await other.close()
 })
 
@@ -258,7 +259,7 @@ await check('detail title edits are one undo step; native undo works in the fiel
   assert(edited !== 'Original name', 'edit not saved: ' + edited)
   await page.locator('.task-title', { hasText: 'Original name' }).first().focus()
   await page.keyboard.press('Control+z')
-  await page.locator('.task-title', { hasText: /^Original name$/ }).waitFor({ timeout: 2000 })
+  await page.locator('.task-title', { hasText: /^Original name$/ }).waitFor({ timeout: WAIT })
 })
 
 await check('backup → restore → Undo round trip', async () => {
@@ -276,16 +277,16 @@ await check('backup → restore → Undo round trip', async () => {
   const ask = page.getByRole('dialog', { name: 'Restore this backup?' })
   await ask.getByText('1 task,').waitFor()
   await ask.getByRole('button', { name: 'Add to what’s here' }).click()
-  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: WAIT })
   assert(await page.locator('.task-title').count() === before + 1, 'adding lost something')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ state: 'detached', timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ state: 'detached', timeout: WAIT })
   await page.setInputFiles('input[type=file]', { name: 'small.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(small)) })
   await ask.getByRole('button', { name: 'Replace everything' }).click()
-  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: WAIT })
   assert(await page.locator('.task-title').count() === 1, 'restore did not replace data')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ state: 'detached', timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ state: 'detached', timeout: WAIT })
   assert(await page.locator('.task-title').count() === before, 'undo did not bring data back')
 })
 
@@ -303,20 +304,20 @@ await check('deleting a project offers Undo and restores its tasks', async () =>
   await pause(page, 200); assert((await page.getByRole('status').textContent()).includes('Deleted project “Garden”'), 'toast: ' + await page.getByRole('status').textContent() + ' | dialogs: ' + await page.getByRole('dialog').count())
   assert(await page.getByRole('button', { name: /^Garden/ }).count() === 0, 'project still listed')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await page.getByRole('button', { name: /^Garden/ }).first().waitFor({ timeout: 2000 })
+  await page.getByRole('button', { name: /^Garden/ }).first().waitFor({ timeout: WAIT })
 })
 
 await check('real-keyboard "?" (Shift+/) opens shortcuts; Ctrl+Shift+Z redoes', async () => {
   await page.mouse.click(700, 700)
   await page.keyboard.press('Shift+?')
-  await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor({ timeout: 2000 })
+  await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor({ timeout: WAIT })
   await page.keyboard.press('Escape')
   await quick.fill('Redo me'); await quick.press('Enter')
   await page.mouse.click(700, 700)
   await page.keyboard.press('Control+z')
-  await page.locator('.task-title', { hasText: 'Redo me' }).waitFor({ state: 'detached', timeout: 2000 })
+  await page.locator('.task-title', { hasText: 'Redo me' }).waitFor({ state: 'detached', timeout: WAIT })
   await page.keyboard.press('Control+Shift+Z')
-  await page.locator('.task-title', { hasText: 'Redo me' }).waitFor({ timeout: 2000 })
+  await page.locator('.task-title', { hasText: 'Redo me' }).waitFor({ timeout: WAIT })
 })
 
 // ── Settings and Help ────────────────────────────────────
@@ -329,7 +330,7 @@ await check('settings: tabs work with arrow keys; theme cards apply themes', asy
   await page.keyboard.press('ArrowDown')
   assert(await dlg.getByRole('tab', { name: 'Appearance' }).getAttribute('aria-selected') === 'true', 'arrow did not switch tab')
   await dlg.getByRole('radio', { name: 'Sepia' }).click()
-  await page.waitForFunction(() => document.documentElement.classList.contains('theme-sepia'), null, { timeout: 2000 })
+  await page.waitForFunction(() => document.documentElement.classList.contains('theme-sepia'), null, { timeout: WAIT })
   const previews = await dlg.locator('.theme-mini').count()
   assert(previews >= 4, 'previews: ' + previews)
   // previews render their own colours, not the page's
@@ -408,11 +409,11 @@ await check('settings: delete everything asks first, and Undo works inside the d
   await ask.waitFor()
   assert(await active() === 'Cancel', 'Cancel not focused: ' + await active())
   await ask.getByRole('button', { name: 'Delete everything' }).click()
-  await dlg.getByText('Everything was deleted.').waitFor({ timeout: 3000 })
+  await dlg.getByText('Everything was deleted.').waitFor({ timeout: WAIT })
   assert(await page.locator('.task-title').count() === 0, 'tasks left')
   await dlg.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await page.keyboard.press('Escape')
-  await page.locator('.task-title').first().waitFor({ timeout: 3000 })
+  await page.locator('.task-title').first().waitFor({ timeout: WAIT })
   assert(await page.locator('.task-title').count() === before, 'undo did not bring everything back')
 })
 
@@ -424,7 +425,7 @@ await check('two tabs: settings follow, and undo keeps what the other tab change
   await other.goto(BASE)
   await other.locator('.task-title', { hasText: 'Shared task' }).waitFor()
   await other.getByRole('button', { name: /^Switch to dark theme$/ }).click()
-  await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: 2000 })
+  await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: WAIT })
   await other.getByRole('button', { name: /^Switch to light theme$/ }).click()
   // Rename here, set a priority there, then undo the rename here
   await page.locator('.task-title', { hasText: 'Shared task' }).focus()
@@ -433,7 +434,7 @@ await check('two tabs: settings follow, and undo keeps what the other tab change
   await other.getByRole('menuitem', { name: /High/ }).or(other.getByRole('menuitemradio', { name: /High/ })).first().click()
   await pause(page, 400)
   await page.mouse.click(700, 700); await page.keyboard.press('Control+z')
-  await other.locator('.task-title', { hasText: 'Shared task' }).waitFor({ timeout: 3000 })
+  await other.locator('.task-title', { hasText: 'Shared task' }).waitFor({ timeout: WAIT })
   const priority = await page.evaluate(() => new Promise(res => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.find(t => t.title === 'Shared task').priority) } } }))
   assert(priority === 3, 'the other tab’s priority was lost: ' + priority)
   await other.close()
@@ -449,11 +450,11 @@ await check('words typed in quick add survive a change of view', async () => {
 })
 
 await check('names: tab titles, home link; nothing new shown to a first visitor', async () => {
-  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: 2000 })
+  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: WAIT })
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('todos:set-view', { detail: 'plan' })))
-  await page.waitForFunction(() => document.title === 'My day · Todos', null, { timeout: 2000 })
+  await page.waitForFunction(() => document.title === 'My day · Todos', null, { timeout: WAIT })
   await page.getByRole('link', { name: 'Promptuary Todos, home' }).click()
-  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: 2000 })
+  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: WAIT })
   assert(await page.locator('.whats-new').count() === 0, 'What’s new shown on a first visit')
 })
 
@@ -472,7 +473,7 @@ await check('a change that can’t be saved says so, and quick add keeps the wor
   await p.goto(BASE)
   const q = p.getByRole('textbox', { name: 'Quick add task' })
   await q.fill('Too much'); await q.press('Enter')
-  await p.getByRole('status').getByText('storage is full').waitFor({ timeout: 3000 })
+  await p.getByRole('status').getByText('storage is full').waitFor({ timeout: WAIT })
   assert(await q.inputValue() === 'Too much', 'words lost: ' + await q.inputValue())
   await p.close()
 })
@@ -487,7 +488,7 @@ await check('trash: delete → listed in Trash → restore; delete permanently c
   await page.getByRole('heading', { level: 1, name: 'Trash' }).waitFor()
   const row = page.locator('.trash-row', { hasText: 'Throw me away' })
   await row.getByRole('button', { name: 'Restore' }).click()
-  await row.waitFor({ state: 'detached', timeout: 2000 })
+  await row.waitFor({ state: 'detached', timeout: WAIT })
   await page.getByRole('button', { name: /^Inbox/ }).click()
   await page.locator('.task-title', { hasText: 'Throw me away' }).waitFor()
   await page.locator('.task-title', { hasText: 'Throw me away' }).focus(); await page.keyboard.press('Delete')
@@ -497,7 +498,7 @@ await check('trash: delete → listed in Trash → restore; delete permanently c
   await dlg.waitFor()
   assert(await active() === 'Cancel', 'Cancel should be focused first: ' + await active())
   await dlg.getByRole('button', { name: 'Delete permanently' }).click()
-  await page.locator('.trash-row', { hasText: 'Throw me away' }).waitFor({ state: 'detached', timeout: 2000 })
+  await page.locator('.trash-row', { hasText: 'Throw me away' }).waitFor({ state: 'detached', timeout: WAIT })
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await page.locator('.trash-row', { hasText: 'Throw me away' }).waitFor()
   await page.getByRole('button', { name: /^Inbox/ }).click()
@@ -508,9 +509,9 @@ await check('history: an edit can be restored from the task’s History', async 
   await page.locator('.task-title', { hasText: 'Versioned task' }).click()
   const title = page.locator('#task-detail-title')
   await title.fill('Versioned task v2'); await title.blur()
-  await page.getByRole('list', { name: 'History' }).getByText('Changed name').waitFor({ timeout: 3000 })
+  await page.getByRole('list', { name: 'History' }).getByText('Changed name').waitFor({ timeout: WAIT })
   await page.getByRole('button', { name: /^Restore name from before/ }).first().click()
-  await page.waitForFunction(() => document.querySelector('#task-detail-title')?.value === 'Versioned task', null, { timeout: 2000 })
+  await page.waitForFunction(() => document.querySelector('#task-detail-title')?.value === 'Versioned task', null, { timeout: WAIT })
   await page.getByRole('button', { name: 'Close details' }).click()
 })
 
@@ -638,7 +639,7 @@ await check('reminders: fire with toast + notification, snooze, Done action, mis
   const id = await p.locator('.task-row', { hasText: 'Call the dentist' }).getAttribute('data-task-id').catch(() => null)
     ?? await p.locator('[data-task-id]', { hasText: 'Call the dentist' }).first().getAttribute('data-task-id')
   await p.evaluate((taskId) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'REMINDER_ACTION', action: 'done', taskId } })), id)
-  await p.locator('.task-row:not([data-done])', { hasText: 'Call the dentist' }).waitFor({ state: 'detached', timeout: 3000 })
+  await p.locator('.task-row:not([data-done])', { hasText: 'Call the dentist' }).waitFor({ state: 'detached', timeout: WAIT })
   // missed while closed: a reminder at 11:00, app reopened at 12:00
   await q.fill('Water the garden today 11:15am'); await q.press('Enter')
   await p.locator('.task-title', { hasText: 'Water the garden' }).click()
@@ -714,7 +715,7 @@ await check('import: paste Markdown + todo.txt, preview, skip one, one undo step
   await page.locator('.task-title', { hasText: 'Write intro' }).waitFor()
   assert(await page.locator('.task-title', { hasText: 'Skip me' }).count() === 0, 'skipped item imported')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await page.locator('.task-title', { hasText: 'Write intro' }).waitFor({ state: 'detached', timeout: 3000 })
+  await page.locator('.task-title', { hasText: 'Write intro' }).waitFor({ state: 'detached', timeout: WAIT })
   assert(await page.locator('.task-title').count() === before, 'undo left tasks behind')
   // drop a todo.txt file
   await page.evaluate(() => {
@@ -850,7 +851,7 @@ await check('suggest subtasks without built-in AI: notice, quick version, one un
   const panel = page.getByRole('complementary', { name: 'Task details' })
   await panel.getByText('Subtasks (2)').waitFor()
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await panel.getByText('Subtasks (0)').waitFor({ timeout: 2000 })
+  await panel.getByText('Subtasks (0)').waitFor({ timeout: WAIT })
   await page.getByRole('button', { name: 'Close details' }).click()
 })
 

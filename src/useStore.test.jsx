@@ -210,4 +210,22 @@ describe('store: never lose data', () => {
     expect(titles(h)).toEqual(['Keep me'])
     expect(await db.getSnapshots()).toHaveLength(copies)
   })
+
+  it('undo pressed while a change is still saving undoes that change, not the one before', async () => {
+    const h = await setup()
+    await act(async () => { await h.current.createTask({ title: 'Earlier' }) })
+    await act(async () => { const c = h.current.createTask({ title: 'Just now' }); const u = h.current.undo(); await Promise.all([c, u]) })
+    expect(titles(h)).toEqual(['Earlier'])
+    await act(async () => { await h.current.redo() })
+    expect(titles(h)).toEqual(['Earlier', 'Just now'])
+  })
+
+  it('two quick undos undo two changes, in order', async () => {
+    const h = await setup()
+    await act(async () => { for (const title of ['One', 'Two', 'Three']) await h.current.createTask({ title }) })
+    await act(async () => { await Promise.all([h.current.undo(), h.current.undo()]) })
+    expect(titles(h)).toEqual(['One'])
+    await act(async () => { await Promise.all([h.current.redo(), h.current.redo()]) })
+    expect(titles(h)).toEqual(['One', 'Three', 'Two'])
+  })
 })

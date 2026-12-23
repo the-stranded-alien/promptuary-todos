@@ -160,6 +160,33 @@ const history = (taskId, action, diff) =>
   addHistory({ id: nanoid(), taskId, action, diff, timestamp: Date.now() })
 
 // ── Provider ───────────────────────────────────────────────
+// An action joins the undo list when it has been saved. Undo waits for the ones still
+// saving, or a quick ⌘Z would undo the action before; undo and redo run one at a time.
+const saving = new Set()
+const wrappers = new WeakMap()
+const tracked = (action) => {
+  if (!wrappers.has(action)) {
+    wrappers.set(action, (...args) => {
+      const result = action(...args)
+      if (typeof result?.then === 'function') {
+        const settled = Promise.resolve(result).then(() => {}, () => {}).then(() => { saving.delete(settled) })
+        saving.add(settled)
+      }
+      return result
+    })
+  }
+  return wrappers.get(action)
+}
+const UNTRACKED = new Set(['dispatch', 'undo', 'redo', 'reloadAll'])
+const trackAll = (value) => Object.fromEntries(Object.entries(value).map(([name, v]) => [name, typeof v === 'function' && !UNTRACKED.has(name) ? tracked(v) : v]))
+const Tracked = ({ value, children }) => <StoreContext.Provider value={trackAll(value)}>{children}</StoreContext.Provider>
+let turn = Promise.resolve()
+const inTurn = (step) => {
+  const result = turn.then(() => Promise.all([...saving])).then(step)
+  turn = result.then(() => {}, () => {})
+  return result
+}
+
 export const StoreProvider = ({ children }) => {
   const [state, dispatch] = useReducer(reducer, initialState, (s) => ({ ...s, view: getPrefs().defaultView || 'inbox' }))
   const undoStack = useRef([])
@@ -230,21 +257,21 @@ export const StoreProvider = ({ children }) => {
     }
   }, [])
 
-  const undo = useCallback(async () => {
+  const undo = useCallback(() => inTurn(async () => {
     const entry = undoStack.current.pop()
     if (!entry) return false
     await entry.undo()
     redoStack.current.push(entry)
     return true
-  }, [])
+  }), [])
 
-  const redo = useCallback(async () => {
+  const redo = useCallback(() => inTurn(async () => {
     const entry = redoStack.current.pop()
     if (!entry) return false
     await entry.redo()
     undoStack.current.push(entry)
     return true
-  }, [])
+  }), [])
 
   // ── Low-level writes (no undo) ───────────────────────────
   const writeTasks = useCallback(async (tasks) => {
@@ -497,20 +524,21 @@ export const StoreProvider = ({ children }) => {
     await writeTasks([{ ...task, pomodoros: addSession(task.pomodoros, at, minutes), updatedAt: at }])
   }, [writeTasks])
 
+  // The time is noted before the database is read, so a slow read never costs tracked time
   const stopTimer = useCallback(async (id) => {
+    const now = Date.now()
     const task = await db.getTask(id)
     if (!task || task.timerStartedAt == null) return
-    const now = Date.now()
-    await writeTasks([{ ...task, timeTracked: (task.timeTracked || 0) + (now - task.timerStartedAt), timerStartedAt: null, updatedAt: now }])
+    await writeTasks([{ ...task, timeTracked: (task.timeTracked || 0) + Math.max(0, now - task.timerStartedAt), timerStartedAt: null, updatedAt: now }])
     dispatch({ type: 'SET_ACTIVE_TIMER', taskId: null })
   }, [writeTasks])
 
   const startTimer = useCallback(async (id) => {
+    const now = Date.now()
     const running = (await db.getTasks()).filter(t => t.timerStartedAt != null && t.id !== id)
     for (const t of running) await stopTimer(t.id)
     const task = await db.getTask(id)
     if (!task) return
-    const now = Date.now()
     // Working on it: a running timer moves the task to "Doing"
     await writeTasks([{ ...task, timerStartedAt: now, updatedAt: now, ...(task.completed ? {} : { status: 'doing' }) }])
     dispatch({ type: 'SET_ACTIVE_TIMER', taskId: id })
@@ -709,16 +737,18 @@ export const StoreProvider = ({ children }) => {
   const value = {
     state,
     dispatch,
-    createTask, updateTask, completeTask, uncompleteTask, deleteTask, reorderTasks, skipOccurrence,
-    startTimer, stopTimer, recordPomodoro, markReminder,
-    createProject, updateProject, deleteProject,
-    createTag, updateTag, deleteTag,
-    bulkComplete, bulkDelete, bulkMoveToProject, bulkAddTag, clearCompleted, addSubtasks,
-    restoreFromTrash, deletePermanently, emptyTrash, restoreVersion,
-    createList, updateList, deleteList, importItems, moveCard, planTasks,
+    createTask, updateTask, completeTask, uncompleteTask,
+    deleteTask, reorderTasks, skipOccurrence, startTimer,
+    stopTimer, recordPomodoro, markReminder, createProject,
+    updateProject, deleteProject, createTag, updateTag,
+    deleteTag, bulkComplete, bulkDelete, bulkMoveToProject,
+    bulkAddTag, clearCompleted, addSubtasks, restoreFromTrash,
+    deletePermanently, emptyTrash, restoreVersion, createList,
+    updateList, deleteList, importItems, moveCard,
+    planTasks,
     undo, redo,
     importData, deleteEverything, reloadAll,
   }
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+  return <Tracked value={value}>{children}</Tracked>
 }
