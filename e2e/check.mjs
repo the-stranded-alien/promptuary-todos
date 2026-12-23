@@ -14,6 +14,12 @@ const VIEWS = ['inbox', 'today', 'plan', 'upcoming', 'all', 'completed', 'board'
 const THEMES = (process.env.THEMES || 'light,dark').split(',')  // add +hc for high contrast, e.g. dark+hc
 const WIDTHS = (process.env.WIDTHS || '1280,390').split(',').map(Number)
 
+// Until nothing is moving any more, however slow the machine is. (An endless animation doesn't count.)
+const settled = async (page) => {
+  await page.waitForTimeout(150)
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 10000 })
+}
+
 const seed = async (page) => {
   // projects and tags straight into IndexedDB, tasks through the real quick-add box
   await page.evaluate(() => new Promise((res, rej) => {
@@ -62,7 +68,7 @@ for (const width of WIDTHS) {
     await page.getByRole('textbox', { name: 'Quick add task' }).waitFor()
     for (const view of VIEWS) {
       await page.evaluate(v => window.dispatchEvent(new CustomEvent('todos:set-view', { detail: v })), view)
-      await page.waitForTimeout(450)
+      await settled(page)
       const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
       // Anything visible that sticks out past the right edge, or controls cut off by a clipping parent
       const clipped = await page.evaluate(() => {
@@ -188,7 +194,7 @@ for (const width of WIDTHS) {
         if (width > 768 && name === 'navigation drawer') continue
         await page.mouse.click(5, height - 5)
         await open()
-        await page.waitForTimeout(450)
+        await settled(page)
         await page.addScriptTag({ content: AXE })
         const res = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(' ') })))
         const tag = `${width}/${theme}/[${name}]`

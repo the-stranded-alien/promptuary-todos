@@ -16,6 +16,9 @@ const results = []
 const check = async (name, fn) => {
   try { await fn(); results.push(`✔ ${name}`) } catch (e) { results.push(`✘ ${name}: ${e.message.split('\n').slice(0, process.env.DEBUG ? 24 : 1).join('\n   ')}`) }
 }
+// Waits are for this machine; GitHub's is several times slower
+const SLOW = Number(process.env.SLOW || (process.env.GITHUB_ACTIONS ? 4 : 1))
+const pause = (p, ms) => p.waitForTimeout(ms * SLOW)
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 // Tasks are saved a moment after they appear; wait for that before a reload
 const saved = (p, n) => p.waitForFunction(count => new Promise(res => {
@@ -65,7 +68,7 @@ await check('sort menu changes sort and marks the choice', async () => {
 
 await check('tooltip shows after hover, names the button, hides on pointer-down', async () => {
   await page.getByRole('button', { name: 'Settings' }).hover()
-  await page.waitForTimeout(500)
+  await pause(page, 500)
   const tip = page.getByRole('tooltip')
   assert(await tip.textContent() === 'Settings (Ctrl/⌘+,)', 'tooltip text: ' + await tip.textContent())
   assert(await onScreen('[role=tooltip]'), 'tooltip off screen')
@@ -81,7 +84,7 @@ await check('context menu: Shift+F10 opens, Delete removes, toast Undo restores'
   await page.getByRole('menu').waitFor()
   assert(await onScreen('[role=menu]'), 'context menu off screen')
   await page.getByRole('menuitem', { name: /Delete/ }).click()
-  await page.waitForTimeout(200)
+  await pause(page, 200)
   assert(await page.locator('.task-row', { hasText: 'Beta task' }).count() === 0, 'not deleted')
   const status = page.getByRole('status')
   assert((await status.textContent()).includes('Moved “Beta task” to the trash'), 'toast text: ' + await status.textContent())
@@ -165,10 +168,9 @@ await check('arrow keys move between tasks; Enter opens details with focus; Esca
   await page.keyboard.press('Home')
   assert(await active() === firstName, 'Home did not go to first')
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(100)
-  assert(await page.evaluate(() => document.activeElement.id) === 'task-detail-title', 'detail title not focused')
+  await page.waitForFunction(() => document.activeElement.id === 'task-detail-title').catch(() => assert(false, 'detail title not focused'))
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(100)
+  await pause(page, 100)
   assert(await page.getByRole('complementary', { name: 'Task details' }).count() === 0, 'panel still open')
   assert(await active() === firstName, 'focus not back on the task: ' + await active())
 })
@@ -176,7 +178,7 @@ await check('arrow keys move between tasks; Enter opens details with focus; Esca
 await check('Space on a task title completes it', async () => {
   const title = page.locator('.task-title', { hasText: 'Gamma task' })
   await title.focus(); await page.keyboard.press(' ')
-  await page.waitForTimeout(700)
+  await pause(page, 700)
   assert(await page.locator('.task-row:not([data-done])', { hasText: 'Gamma task' }).count() === 0, 'not completed')
   await page.keyboard.press('Control+z')
 })
@@ -222,7 +224,7 @@ await check('restore with a bad file shows a plain warning toast (no alert)', as
   page.once('dialog', d => { dialogSeen = true; d.dismiss() })
   await page.setInputFiles('input[type=file]', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('not json') })
   const status = page.getByRole('status')
-  await page.waitForTimeout(200)
+  await pause(page, 200)
   assert(!dialogSeen, 'alert() was used')
   assert((await status.textContent()).includes('isn’t valid JSON'), 'toast: ' + await status.textContent())
 })
@@ -250,7 +252,7 @@ await check('detail title edits are one undo step; native undo works in the fiel
   await page.evaluate(() => document.execCommand('undo'))
   assert(await title.inputValue() !== 'Original name plus more words', 'native undo did nothing in the field')
   await page.keyboard.type(' edited', { delay: 30 })
-  await page.waitForTimeout(800) // debounce commit
+  await pause(page, 800) // debounce commit
   await page.getByRole('button', { name: 'Close details' }).click()
   const edited = await page.locator('.task-title', { hasText: 'Original name' }).first().textContent()
   assert(edited !== 'Original name', 'edit not saved: ' + edited)
@@ -290,7 +292,7 @@ await check('backup → restore → Undo round trip', async () => {
 await check('invalid backup explains the problem and changes nothing', async () => {
   const before = await page.locator('.task-title').count()
   await page.setInputFiles('input[type=file]', { name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ tasks: [{ id: 'a' }] })) })
-  await page.waitForTimeout(300)
+  await pause(page, 300)
   assert((await page.getByRole('status').textContent()).includes('Task 1 is missing its title'), 'message: ' + await page.getByRole('status').textContent())
   assert(await page.locator('.task-title').count() === before, 'data changed')
 })
@@ -298,7 +300,7 @@ await check('invalid backup explains the problem and changes nothing', async () 
 await check('deleting a project offers Undo and restores its tasks', async () => {
   await page.getByRole('button', { name: 'Edit project Garden' }).click({ force: true })
   await page.getByRole('button', { name: 'Delete project' }).click()
-  await page.waitForTimeout(200); assert((await page.getByRole('status').textContent()).includes('Deleted project “Garden”'), 'toast: ' + await page.getByRole('status').textContent() + ' | dialogs: ' + await page.getByRole('dialog').count())
+  await pause(page, 200); assert((await page.getByRole('status').textContent()).includes('Deleted project “Garden”'), 'toast: ' + await page.getByRole('status').textContent() + ' | dialogs: ' + await page.getByRole('dialog').count())
   assert(await page.getByRole('button', { name: /^Garden/ }).count() === 0, 'project still listed')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('button', { name: /^Garden/ }).first().waitFor({ timeout: 2000 })
@@ -365,16 +367,16 @@ await check('settings → storage: counts, clear completed with Undo', async () 
   if (await clear.isDisabled()) {
     await page.keyboard.press('Escape')
     await page.locator('.task-row').first().locator('.custom-checkbox').click()
-    await page.waitForTimeout(500)
+    await pause(page, 500)
     await page.keyboard.press('Control+,')
     await dlg.getByRole('tab', { name: 'Storage' }).click()
   }
   const total = await page.evaluate(async () => (await new Promise(r => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').count(); g.onsuccess = () => r(g.result) } })))
   await dlg.getByRole('button', { name: 'Clear completed' }).click()
-  await page.waitForTimeout(300)
+  await pause(page, 300)
   assert((await page.getByRole('status').textContent()).includes('Cleared'), 'toast: ' + await page.getByRole('status').textContent())
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await page.waitForTimeout(300)
+  await pause(page, 300)
   const after = await page.evaluate(async () => (await new Promise(r => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').count(); g.onsuccess = () => r(g.result) } })))
   assert(after === total, `undo restored ${after} of ${total}`)
   await page.keyboard.press('Escape')
@@ -386,7 +388,7 @@ await check('help: search filters topics and highlights matches', async () => {
   await dlg.waitFor()
   const all = await dlg.locator('.help-topic').count()
   await page.keyboard.type('backup')
-  await page.waitForTimeout(200)
+  await pause(page, 200)
   const some = await dlg.locator('.help-topic').count()
   assert(some > 0 && some < all, `sections ${some} of ${all}`)
   assert(await dlg.locator('mark').count() > 0, 'no highlight')
@@ -417,7 +419,7 @@ await check('settings: delete everything asks first, and Undo works inside the d
 await check('two tabs: settings follow, and undo keeps what the other tab changed', async () => {
   await quick.fill('Shared task'); await quick.press('Enter')
   await page.locator('.task-title', { hasText: 'Shared task' }).waitFor()
-  await saved(page, 1); await page.waitForTimeout(300)
+  await saved(page, 1); await pause(page, 300)
   const other = await ctx.newPage()
   await other.goto(BASE)
   await other.locator('.task-title', { hasText: 'Shared task' }).waitFor()
@@ -429,7 +431,7 @@ await check('two tabs: settings follow, and undo keeps what the other tab change
   await page.keyboard.press('F2'); await page.keyboard.press('Control+a'); await page.keyboard.type('Renamed task'); await page.keyboard.press('Enter')
   await other.locator('.task-title', { hasText: 'Renamed task' }).click({ button: 'right' })
   await other.getByRole('menuitem', { name: /High/ }).or(other.getByRole('menuitemradio', { name: /High/ })).first().click()
-  await page.waitForTimeout(400)
+  await pause(page, 400)
   await page.mouse.click(700, 700); await page.keyboard.press('Control+z')
   await other.locator('.task-title', { hasText: 'Shared task' }).waitFor({ timeout: 3000 })
   const priority = await page.evaluate(() => new Promise(res => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.find(t => t.title === 'Shared task').priority) } } }))
@@ -869,7 +871,7 @@ await check('suggest subtasks with on-device AI (mocked): download progress, res
         return {
           prompt: async (text, opts) => {
             window.__prompts.push({ text, hasSchema: !!opts?.responseConstraint })
-            await new Promise(r => setTimeout(r, 300))
+            await new Promise(r => setTimeout(r, 1000)) // long enough to see “Thinking…”
             return JSON.stringify(['Pick a date', 'Invite friends', 'Order food'])
           },
           destroy() {},
@@ -886,8 +888,8 @@ await check('suggest subtasks with on-device AI (mocked): download progress, res
   const box = p.getByRole('group', { name: 'Suggested subtasks' })
   await box.getByRole('progressbar', { name: 'Model download' }).waitFor()
   await box.getByText(/Downloading the on-device model.*%/).waitFor()
-  await box.getByText('Thinking…').waitFor({ timeout: 3000 })
-  await box.getByRole('checkbox', { name: 'Invite friends' }).waitFor({ timeout: 3000 })
+  await box.getByText('Thinking…').waitFor({ timeout: 10000 })
+  await box.getByRole('checkbox', { name: 'Invite friends' }).waitFor({ timeout: 10000 })
   assert((await box.textContent()).includes('Nothing is sent anywhere'), 'privacy note missing')
   const prompts = await p.evaluate(() => window.__prompts)
   assert(prompts.length === 1 && prompts[0].hasSchema && prompts[0].text.includes('Host a dinner party'), 'prompt: ' + JSON.stringify(prompts))
@@ -899,7 +901,7 @@ await check('suggest subtasks with on-device AI (mocked): download progress, res
   await p.locator('.task-title', { hasText: 'Second task' }).click()
   await p.getByRole('button', { name: 'Suggest subtasks' }).click()
   await p.getByRole('group', { name: 'Suggested subtasks' }).getByRole('button', { name: 'Cancel' }).click()
-  await p.waitForTimeout(1200)
+  await pause(p, 1200)
   assert(await p.getByRole('group', { name: 'Suggested subtasks' }).count() === 0, 'still busy after cancel')
   assert((await p.evaluate(() => window.__prompts.length)) === 1, 'prompt ran after cancel')
   // Hide AI features removes the button

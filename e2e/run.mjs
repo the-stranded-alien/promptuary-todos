@@ -26,6 +26,8 @@ const run = ([name, file, env]) => new Promise(done => {
   child.stdout.on('data', d => { out += d }); child.stderr.on('data', d => { out += d })
   child.on('close', code => {
     console.log(`\n${code ? '✘' : '✔'} ${name} (${Math.round((Date.now() - started) / 1000)}s)${code || process.env.VERBOSE ? `\n${out.trim()}` : ''}`)
+    // On GitHub the reason also goes on the run's page, which can be read without the log
+    if (code && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}::${out.trim().split('\n').filter(l => /✘|fail|error/i.test(l)).slice(0, 12).join('\n').slice(0, 3000).replace(/%/g, '%25').replace(/\n/g, '%0A')}`)
     done(code ? 1 : 0)
   })
 })
