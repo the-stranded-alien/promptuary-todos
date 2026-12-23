@@ -1,6 +1,12 @@
 // ── Release notes, newest first (Settings → Versions). Four notes at most ─────────
 export const RELEASES = [
   {
+    version: '0.4.1',
+    date: '2026-12-23',
+    title: 'A picture for shared links',
+    notes: ['A link to Todos now shows a picture when you share it.'],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-23',
     title: 'Undo and timers you can trust',

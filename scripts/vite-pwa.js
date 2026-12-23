@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const SKIP = new Set(['CNAME', 'sw.js', 'precache-manifest.json', 'asset-manifest.json'])
+const SKIP = new Set(['CNAME', 'sw.js', 'precache-manifest.json', 'asset-manifest.json', 'share.png', 'sitemap.xml', 'robots.txt'])
 
 const walk = (dir) => readdirSync(dir).flatMap(name => {
   const p = join(dir, name)
