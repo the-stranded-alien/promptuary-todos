@@ -4,11 +4,11 @@ import { chromium } from 'playwright-core'
 import { THEMES } from '../src/themes.js'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CHROME = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
 const TEXT = ['--text-1', '--text-2', '--text-3', '--text-4', '--accent-ink', '--danger', '--success', '--warning', '--info']
 const SURFACES = ['--bg-app', '--surface-3', '--surface-2', '--surface', 'accent-soft/card', 'accent-soft/surface']
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true })
+const browser = await chromium.launch({ ...CHROME, headless: true })
 const page = await browser.newPage()
 await page.goto(BASE)
 const fails = []
