@@ -7,6 +7,7 @@ export const RELEASES = [
     notes: [
       'Pressing Undo right after a change always undoes that change, even while it’s still being saved.',
       'Task timers count from the moment you press Start.',
+      'Quick add no longer takes the keyboard back after you’ve clicked somewhere else.',
     ],
   },
   {

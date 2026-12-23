@@ -57,9 +57,9 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
     // Use view's default due date if no date was parsed from input
     const dueDate = p.dueDate || (p.recurring ? firstOccurrence(p.recurring, todayISO()) : null) || defaultDueDate || null
 
-    // Clear straight away (no double submits); keep focus here only if the
-    // user hasn't moved on while the task was being saved.
-    const focusedAtSubmit = document.activeElement
+    // Clear straight away (no double submits), and focus the box now, for the next task.
+    // Never after saving: by then the person may be somewhere else.
+    inputRef?.current?.focus()
     setValue('')
     setParsed(null)
     const created = await createTask({
@@ -74,10 +74,7 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
       tags: tagIds,
       order: Date.now(),
     }).catch(() => null)
-    if (!created) { setValue(v => v || value); return } // not saved: give the words back
-    const now = document.activeElement
-    const modalOpen = !!document.querySelector('[aria-modal="true"]')
-    if (!modalOpen && (now === focusedAtSubmit || now === document.body)) inputRef?.current?.focus()
+    if (!created) setValue(v => v || value) // not saved: give the words back
   }, [value, defaultProjectId, defaultDueDate, defaultPlannedFor, state.projects, state.tags, createTask, inputRef])
 
   const handleKeyDown = useCallback((e) => {

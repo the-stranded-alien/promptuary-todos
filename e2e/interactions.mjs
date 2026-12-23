@@ -320,6 +320,32 @@ await check('real-keyboard "?" (Shift+/) opens shortcuts; Ctrl+Shift+Z redoes', 
   await page.locator('.task-title', { hasText: 'Redo me' }).waitFor({ timeout: WAIT })
 })
 
+await check('a slow save never takes the focus back; undo pressed meanwhile undoes that task', async () => {
+  const sc = await browser.newContext({ viewport: { width: 1280, height: 860 } })
+  const p = await sc.newPage()
+  await p.goto(BASE)
+  const box = p.getByRole('textbox', { name: 'Quick add task' })
+  await box.waitFor()
+  await box.fill('Earlier'); await box.press('Enter')
+  await p.locator('.task-title', { hasText: 'Earlier' }).waitFor()
+  await saved(p, 1)
+  // From here a write takes 400ms longer to be reported as done
+  await p.evaluate(() => {
+    const d = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { ...d, set(fn) { d.set.call(this, fn && (e => setTimeout(() => fn.call(this, e), 400))) } })
+    const add = IDBTransaction.prototype.addEventListener
+    IDBTransaction.prototype.addEventListener = function (type, fn, ...rest) { return add.call(this, type, type === 'complete' ? e => setTimeout(() => fn.call(this, e), 400) : fn, ...rest) }
+  })
+  await box.fill('Just now'); await box.press('Enter')
+  await p.mouse.click(700, 700)
+  await p.keyboard.press('Control+z')
+  await p.getByRole('status').filter({ hasText: 'Undone.' }).waitFor({ timeout: WAIT })
+  assert(await p.locator('.task-title', { hasText: 'Just now' }).count() === 0, 'the new task was not undone')
+  assert(await p.locator('.task-title', { hasText: 'Earlier' }).count() === 1, 'the earlier task was undone instead')
+  assert(await p.evaluate(() => document.activeElement?.tagName) !== 'INPUT', 'quick add took the focus back')
+  await sc.close()
+})
+
 // ── Settings and Help ────────────────────────────────────
 await check('settings: tabs work with arrow keys; theme cards apply themes', async () => {
   await page.mouse.click(700, 700)
@@ -627,7 +653,7 @@ await check('reminders: fire with toast + notification, snooze, Done action, mis
   await tickUntil(p, async () => {
     notes = await p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, actions: n.actions.map(a => a.action) })))
     return notes.length > 0
-  }, { step: 100, max: 60 })
+  }, { step: 100, max: 400 }) // up to about 10 seconds: the system lists it when it can
   assert(notes.length === 1 && notes[0].actions.join() === 'done,snooze' && notes[0].body.includes('Call the dentist'), 'notifications: ' + JSON.stringify(notes))
   // snooze from the toast → fires again 10 min later
   await p.getByRole('status').getByRole('button', { name: 'Snooze 10 min' }).click()
