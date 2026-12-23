@@ -5,11 +5,14 @@
 export const BACKUP_FORMAT = 'todos-backup'
 export const BACKUP_VERSION = 2
 
+const APP = 'promptuary-todos'
+
 export const makeBackup = (data, settings) => ({
   format: BACKUP_FORMAT,
   version: BACKUP_VERSION,
-  app: 'Todos',
-  exportedAt: new Date().toISOString(),
+  app: APP,
+  appVersion: __APP_VERSION__,
+  createdAt: new Date().toISOString(),
   counts: { tasks: data.tasks.length, projects: data.projects.length, tags: data.tags.length },
   settings,
   tasks: data.tasks,
@@ -41,7 +44,9 @@ const checkList = (list, kind, required) => {
 // Returns { ok: true, data, settings } or { ok: false, error }
 export const validateBackup = (raw) => {
   if (!isObj(raw)) return { ok: false, error: 'This file doesn’t contain a Todos backup.' }
-  if (raw.format != null && raw.format !== BACKUP_FORMAT) return { ok: false, error: 'This is a backup from a different app.' }
+  // Older backups say "Todos", and the first ones say nothing
+  const otherApp = typeof raw.app === 'string' && ![APP, 'Todos'].includes(raw.app)
+  if (otherApp || (raw.format != null && raw.format !== BACKUP_FORMAT)) return { ok: false, error: 'This is a backup from a different app. Choose one from Todos.' }
   if (typeof raw.version === 'number' && raw.version > BACKUP_VERSION) {
     return { ok: false, error: 'This backup was made by a newer version of Todos. Reload the page to update, then try again.' }
   }
@@ -56,9 +61,35 @@ export const validateBackup = (raw) => {
   if (raw.trash != null && (!Array.isArray(raw.trash) || raw.trash.some(e => !isObj(e) || typeof e.id !== 'string' || !isObj(e.task)))) {
     return { ok: false, error: 'The trash in this backup is damaged.' }
   }
+  const made = raw.createdAt ?? raw.exportedAt
+  const at = (typeof made === 'number' ? made : Date.parse(made)) || null
   return {
     ok: true,
+    at,
     data: { tasks: raw.tasks, projects: raw.projects ?? [], tags: raw.tags ?? [], history: raw.history ?? [], trash: raw.trash ?? [], lists: raw.lists ?? [] },
     settings: isObj(raw.settings) ? raw.settings : null,
+  }
+}
+
+// ── Add a backup to what's here ────────────────────────────
+// Nothing is deleted. A task in both keeps the copy that was changed last,
+// and a task that's in the trash here comes back.
+export const mergeBackup = (here, from) => {
+  const byId = (list) => new Map(list.map(x => [x.id, x]))
+  const tasks = byId(here.tasks)
+  const timerHere = here.tasks.some(t => t.timerStartedAt != null)
+  for (const t of from.tasks) {
+    const mine = tasks.get(t.id)
+    if (mine && (mine.updatedAt ?? 0) >= (t.updatedAt ?? 0)) continue
+    tasks.set(t.id, timerHere && t.timerStartedAt != null && mine?.timerStartedAt == null ? { ...t, timerStartedAt: null } : t)
+  }
+  const keepMine = (mine, theirs) => [...mine, ...theirs.filter(x => !byId(mine).has(x.id))]
+  return {
+    tasks: [...tasks.values()],
+    projects: keepMine(here.projects, from.projects),
+    tags: keepMine(here.tags, from.tags),
+    lists: keepMine(here.lists, from.lists),
+    history: keepMine(here.history, from.history),
+    trash: keepMine(here.trash, from.trash).filter(e => !tasks.has(e.id)),
   }
 }

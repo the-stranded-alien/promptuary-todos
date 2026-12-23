@@ -1,21 +1,33 @@
 // ── Settings ───────────────────────────────────────────────
-// Vertical tabs: Workspace, Appearance, Features, Storage, About.
+// The family's sections, in the family's order. About is last.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Dialog } from '../ui/Dialog.jsx'
+import { ConfirmDialog } from '../ui/ConfirmDialog.jsx'
 import { Switch } from '../ui/Switch.jsx'
 import { ThemePreview } from './ThemePreview.jsx'
 import { useStore } from '../../store/context.js'
 import { RELEASES } from '../../releases.js'
 import { usePrefs, setPrefs, withThemeTransition } from '../../prefs.js'
 import { availableThemes, getTheme } from '../../themes.js'
-import { useBackup } from '../../hooks/useBackup.js'
+import { useInstall, install } from '../../pwa.js'
+import { useBackup, lastBackup } from '../../hooks/useBackup.js'
 import { getSnapshots } from '../../db.js'
 import { canPersist, isPersisted, requestPersist, storageEstimate, PERSIST_DENIED_HELP } from '../../utils/persist.js'
 import { requestNotificationPermission } from '../../hooks/useNotifications.js'
 import { toast } from '../../toast.js'
-import { Download, Upload, Trash2 } from '../../icons.jsx'
+import { Download, Upload, Trash2, Shield, Lock, CheckCircle2, Workspace as WorkspaceIcon, Palette, Sliders, Storage as StorageIcon, Device, History, Info } from '../../icons.jsx'
 
-const SETTINGS_SECTIONS = ['Workspace', 'Appearance', 'Features', 'Storage', 'About']
+const SETTINGS_SECTIONS = [
+  { label: 'Workspace', icon: WorkspaceIcon },
+  { label: 'Appearance', icon: Palette },
+  { label: 'Features', icon: Sliders },
+  { label: 'Storage', icon: StorageIcon },
+  { label: 'App', icon: Device },
+  { label: 'Versions', icon: History },
+  { label: 'About', icon: Info },
+]
+
+const dayText = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 const VIEWS = [['inbox', 'Inbox'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['all', 'All tasks']]
 
@@ -91,7 +103,7 @@ const Appearance = ({ prefs }) => {
           <span id={labelId} className="sr-only">Theme</span>
           <button type="button" role="radio" aria-checked={prefs.theme == null} className="theme-card" onClick={() => pick(null)}>
             <span className="theme-mini-split"><ThemePreview theme={getTheme('light')} /><ThemePreview theme={getTheme('dark')} /></span>
-            <span className="theme-card-label">Match device</span>
+            <span className="theme-card-label">System</span>
           </button>
           {themes.map(t => (
             <button key={t.id} type="button" role="radio" aria-checked={prefs.theme === t.id} className="theme-card" onClick={() => pick(t.id)}>
@@ -163,64 +175,82 @@ const Features = ({ prefs }) => {
   )
 }
 
+const Row = ({ label, desc, children }) => (
+  <div className="switch-row">
+    <span className="switch-text"><span className="switch-label">{label}</span>{desc && <span className="switch-desc">{desc}</span>}</span>
+    {children}
+  </div>
+)
+
 const Storage = ({ onClose }) => {
-  const { state, clearCompleted, undo, dispatch } = useStore()
+  const { state, clearCompleted, deleteEverything, undo, dispatch } = useStore()
   const { downloadBackup, restoreFromInput, restoreSnapshot } = useBackup()
   const [info, setInfo] = useState({ estimate: null, persisted: null, snapshots: [] })
+  const [last, setLast] = useState(lastBackup)
+  const [confirming, setConfirming] = useState(false)
   const fileRef = useRef(null)
 
   useEffect(() => {
     let alive = true
     Promise.all([storageEstimate(), isPersisted(), getSnapshots()]).then(([estimate, persisted, snapshots]) => {
       if (alive) setInfo({ estimate, persisted, snapshots })
-    })
+    }).catch(() => {})
     return () => { alive = false }
   }, [state.tasks])
 
   const persist = async () => {
     const r = await requestPersist()
-    if (r === 'granted') { setInfo(i => ({ ...i, persisted: true })); toast({ message: 'Your browser will keep this data until you clear it.', tone: 'success' }) }
-    else toast({ message: r === 'unsupported' ? 'This browser can’t promise to keep data. Download a backup to be safe.' : PERSIST_DENIED_HELP, tone: 'warning', duration: 9000 })
+    if (r === 'granted') { setInfo(i => ({ ...i, persisted: true })); toast({ message: 'Protected. Your browser won’t clear this by itself.', tone: 'success' }) }
+    else toast({ message: r === 'unsupported' ? 'This browser can’t promise to keep data. Back up to be safe.' : PERSIST_DENIED_HELP, tone: 'warning', duration: 9000 })
+  }
+  const backUp = () => downloadBackup().then(() => setLast(lastBackup()), () => toast({ message: 'Couldn’t make a backup. Reload the page and try again.', tone: 'warning' }))
+  const deleteAll = async () => {
+    setConfirming(false)
+    try {
+      await deleteEverything()
+      toast({ message: 'Everything was deleted.', action: { label: 'Undo', onClick: undo }, duration: 20000 })
+    } catch { /* the failed save shows its own message */ }
   }
 
   const done = state.tasks.filter(t => t.completed && !t.parentId).length
   const usage = info.estimate?.usage, quota = info.estimate?.quota
+  const counts = [[state.tasks.length, 'task'], [state.projects.length, 'project'], [state.tags.length, 'tag'], [state.lists.length, 'smart list']]
+    .filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`).join(', ')
+  const anything = counts || state.trash.length || info.snapshots.length
 
   return (
     <>
       <Section title="On this device">
         <p className="settings-text">Everything is stored in this browser, on this device. Nothing is uploaded.</p>
-        <dl className="settings-stats">
-          <div><dt>Tasks</dt><dd>{state.tasks.length}</dd></div>
-          <div><dt>Projects</dt><dd>{state.projects.length}</dd></div>
-          <div><dt>Tags</dt><dd>{state.tags.length}</dd></div>
-          <div><dt>Space used</dt><dd>{formatBytes(usage)}</dd></div>
-        </dl>
-        {quota ? (
-          <div className="usage-bar" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={usage} aria-valuetext={`${formatBytes(usage)} of ${formatBytes(quota)}`}>
-            <span style={{ width: `${Math.max(1, Math.min(100, (usage / quota) * 100))}%` }} />
-          </div>
-        ) : null}
-        <div className="switch-row">
-          <span className="switch-text">
-            <span className="switch-label">Persistent storage</span>
-            <span className="switch-desc">
-              {info.persisted ? 'On: the browser won’t clear this data to free up space.'
-                : canPersist() ? 'Off: the browser may clear data from sites you rarely use.'
-                : 'Not available in this browser. Download backups now and then.'}
-            </span>
-          </span>
-          {!info.persisted && canPersist() && <button type="button" className="btn btn-ghost" onClick={persist}>Keep my data</button>}
-        </div>
+        {usage != null && (
+          <>
+            <Row label="Space used"><span className="switch-desc">{formatBytes(usage)}{quota ? ` of ${formatBytes(quota)} available` : ''}</span></Row>
+            {quota ? (
+              <div className="usage-bar" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={usage} aria-valuetext={`${formatBytes(usage)} of ${formatBytes(quota)}`}>
+                <span style={{ width: `${Math.max(1, Math.min(100, (usage / quota) * 100))}%` }} />
+              </div>
+            ) : null}
+          </>
+        )}
+        <Row
+          label="Keep my data"
+          desc={info.persisted ? 'Protected: the browser won’t clear this by itself.'
+            : canPersist() ? 'Browsers may clear sites’ data when the disk is nearly full. Ask this one not to.'
+            : 'Not available in this browser. Back up now and then.'}
+        >
+          {info.persisted ? <span className="status-ok"><CheckCircle2 size={16} data-feat="success" />Protected</span>
+            : canPersist() && <button type="button" className="btn btn-ghost" onClick={persist}><Shield size={14} /> Keep my data</button>}
+        </Row>
       </Section>
 
-      <Section title="Backups">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary" onClick={downloadBackup}><Download size={14} /> Download backup</button>
-          <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}><Upload size={14} /> Restore from backup…</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-label="Restore from backup file" onChange={restoreFromInput} />
-        </div>
-        <p className="settings-text">A backup is one .json file with your tasks, projects, tags, activity and settings. Restoring saves a copy of your current data first.</p>
+      <Section title="Backup">
+        <Row label="Back up" desc={`One file with ${counts || 'your settings'}${counts ? ', history and settings' : ''}. ${last ? `Last backup: ${dayText(last)}.` : 'No backup yet.'}`}>
+          <button type="button" className="btn btn-primary" onClick={backUp}><Download size={14} /> Back up</button>
+        </Row>
+        <Row label="Restore" desc="Adds a backup to what’s here, or replaces it. You see what’s inside first.">
+          <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}><Upload size={14} /> Restore…</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-label="Backup file" onChange={restoreFromInput} />
+        </Row>
       </Section>
 
       <Section title="Saved copies">
@@ -234,94 +264,109 @@ const Storage = ({ onClose }) => {
                   <span className="switch-label">{new Date(s.createdAt).toLocaleString()}</span>
                   <span className="switch-desc">{s.reason} · {s.counts?.tasks ?? s.data.tasks.length} tasks</span>
                 </span>
-                <button type="button" className="btn btn-ghost" onClick={() => restoreSnapshot(s)}>Restore this copy</button>
+                <button type="button" className="btn btn-ghost" onClick={() => restoreSnapshot(s).catch(() => {})}>Restore this copy</button>
               </li>
             ))}
           </ul>
         )}
       </Section>
 
-      <Section title="Trash">
-        <div className="switch-row">
-          <span className="switch-text">
-            <span className="switch-label">Deleted tasks</span>
-            <span className="switch-desc">{state.trash.length ? `${state.trash.length} in the trash, each kept for 30 days.` : 'The trash is empty.'}</span>
-          </span>
-          <button type="button" className="btn btn-ghost" onClick={() => { onClose(); dispatch({ type: 'SET_VIEW', view: 'trash' }) }}>Open trash</button>
-        </div>
-      </Section>
-
       <Section title="Clean up">
-        <div className="switch-row">
-          <span className="switch-text">
-            <span className="switch-label">Completed tasks</span>
-            <span className="switch-desc">{done ? `${done} completed task${done > 1 ? 's' : ''} (and their subtasks) move to the trash.` : 'Nothing to clear.'}</span>
-          </span>
+        <Row label="Deleted tasks" desc={state.trash.length ? `${state.trash.length} in the trash, each kept for 30 days.` : 'The trash is empty.'}>
+          <button type="button" className="btn btn-ghost" onClick={() => { onClose(); dispatch({ type: 'SET_VIEW', view: 'trash' }) }}>Open trash</button>
+        </Row>
+        <Row label="Completed tasks" desc={done ? `${done} completed task${done > 1 ? 's' : ''} (and their subtasks) move to the trash.` : 'Nothing to clear.'}>
           <button
             type="button"
-            className="btn btn-danger"
+            className="btn btn-ghost"
             disabled={!done}
             onClick={async () => {
               const n = await clearCompleted()
               toast({ message: `Cleared ${n} completed task${n === 1 ? '' : 's'}.`, action: { label: 'Undo', onClick: undo } })
             }}
           >
-            <Trash2 size={14} /> Clear completed
+            Clear completed
           </button>
-        </div>
+        </Row>
+        <Row label="Delete everything" desc={anything ? 'All tasks, projects, tags, lists, history, trash and saved copies. Your settings stay.' : 'Nothing is saved yet.'}>
+          <button type="button" className="btn btn-danger" disabled={!anything} onClick={() => setConfirming(true)}><Trash2 size={14} /> Delete…</button>
+        </Row>
       </Section>
+      {confirming && (
+        <ConfirmDialog title="Delete everything?" confirmLabel="Delete everything" onConfirm={deleteAll} onCancel={() => setConfirming(false)}>
+          <p>This deletes {counts ? `your ${counts}, ` : ''}the trash and the saved copies from this browser. Back up first if you may need them again. You can undo it until you close Todos.</p>
+        </ConfirmDialog>
+      )}
     </>
   )
 }
 
-const About = ({ onOpenHelp, onOpenShortcuts }) => (
-  <>
-    <Section title="Promptuary Todos">
-      <p className="settings-text">Version {__APP_VERSION__} · built {__BUILD_DATE__}</p>
-      <p className="settings-text">
-        <strong>Private by default.</strong> Everything runs and is stored in your browser. There’s no server involved: no account, no uploads, no tracking. Backups are files you keep.
-      </p>
-      <p className="settings-text">Works offline once loaded, and can be installed as an app from your browser’s menu.</p>
-    </Section>
-    <Section title="What’s new">
-      {RELEASES.map(r => (
-        <div key={r.version} className="release">
-          <h4>{r.version} · {r.title}</h4>
-          <ul>{r.notes.map(n => <li key={n}>{n}</li>)}</ul>
-        </div>
-      ))}
-    </Section>
-    <Section title="Learn more">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-ghost" onClick={onOpenHelp}>Open help</button>
-        <button type="button" className="btn btn-ghost" onClick={onOpenShortcuts}>Keyboard shortcuts</button>
+const AppPanel = () => {
+  const installState = useInstall()
+  return (
+    <Section title="Install Todos">
+      <p className="settings-text">Installed, Todos opens in its own window, from your dock or home screen. It works offline either way.</p>
+      <div className="app-row">
+        <img src="/icon-192.png" alt="" width={42} height={42} />
+        <span className="switch-text flex-1"><span className="switch-label">Todos</span><span className="switch-desc">Version {__APP_VERSION__}</span></span>
+        {installState === 'installed' && <span className="status-ok"><CheckCircle2 size={16} data-feat="success" />Installed</span>}
+        {installState === 'available' && <button type="button" className="btn btn-primary" onClick={() => { install().catch(() => {}) }}>Install</button>}
       </div>
+      {installState === 'unavailable' && <p className="settings-text">This browser doesn’t offer installing from here. In Chrome or Edge, use the install icon in the address bar. In Safari, choose File → Add to Dock on a Mac, or Share → Add to Home Screen on iPhone and iPad.</p>}
     </Section>
-  </>
+  )
+}
+
+const Versions = () => (
+  <Section title="What’s new">
+    {RELEASES.map(r => (
+      <div key={r.version} className="release">
+        <h4>{r.version} · {r.title}</h4>
+        <time dateTime={r.date}>{dayText(`${r.date}T12:00`)}</time>
+        <ul>{r.notes.map(n => <li key={n}>{n}</li>)}</ul>
+      </div>
+    ))}
+  </Section>
+)
+
+const About = ({ onOpenHelp, onOpenShortcuts }) => (
+  <section className="settings-section">
+    <img src="/favicon.svg" alt="" width={48} height={48} />
+    <h3 className="dialog-title mt-2">Promptuary Todos</h3>
+    <p className="switch-desc">Version {__APP_VERSION__}, built {dayText(`${__BUILD_DATE__}T12:00`)}</p>
+    <p className="settings-text">A to-do list with projects, reminders, a board and a day planner. It runs in your browser and works offline.</p>
+    <p className="settings-text"><Lock size={14} /> No account, no tracking, and nothing is uploaded.</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="btn btn-ghost" onClick={onOpenHelp}>Open help</button>
+      <button type="button" className="btn btn-ghost" onClick={onOpenShortcuts}>Keyboard shortcuts</button>
+      <a className="btn btn-ghost" href="https://promptuary.in" target="_blank" rel="noopener">More Promptuary apps<span className="sr-only"> (opens in a new tab)</span></a>
+      <a className="btn btn-ghost" href="https://github.com/the-stranded-alien/promptuary-todos" target="_blank" rel="noopener">Source on GitHub<span className="sr-only"> (opens in a new tab)</span></a>
+    </div>
+  </section>
 )
 
 // ── Dialog ─────────────────────────────────────────────────
 
 export const SettingsDialog = ({ initialSection = 'Workspace', onClose, onOpenHelp, onOpenShortcuts }) => {
   const prefs = usePrefs()
-  const [tab, setTab] = useState(SETTINGS_SECTIONS.includes(initialSection) ? initialSection : 'Workspace')
+  const [tab, setTab] = useState(SETTINGS_SECTIONS.some(s => s.label === initialSection) ? initialSection : 'Workspace')
   const base = useId()
 
   const onTabKey = (e) => {
-    const i = SETTINGS_SECTIONS.indexOf(tab)
+    const i = SETTINGS_SECTIONS.findIndex(s => s.label === tab)
     const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: SETTINGS_SECTIONS.length - 1 }[e.key]
     if (next == null) return
     e.preventDefault()
     const n = (next + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length
-    setTab(SETTINGS_SECTIONS[n])
+    setTab(SETTINGS_SECTIONS[n].label)
     e.currentTarget.parentElement.children[n]?.focus()
   }
 
   return (
-    <Dialog title="Settings" onClose={onClose} size="lg" className="settings-dialog">
+    <Dialog title="Settings" note="Saved in this browser." onClose={onClose} size="lg" className="settings-dialog">
       <div className="settings-layout">
         <div className="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
-          {SETTINGS_SECTIONS.map(s => (
+          {SETTINGS_SECTIONS.map(({ label: s, icon: Ic }) => (
             <button
               key={s}
               type="button"
@@ -334,15 +379,17 @@ export const SettingsDialog = ({ initialSection = 'Workspace', onClose, onOpenHe
               onClick={() => setTab(s)}
               onKeyDown={onTabKey}
             >
-              {s}
+              <Ic size={16} />{s}
             </button>
           ))}
         </div>
-        <div className="settings-panel" role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${tab}`} tabIndex={0}>
+        <div className="settings-panel" role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${tab}`} tabIndex={0} key={tab}>
           {tab === 'Workspace' && <Workspace prefs={prefs} />}
           {tab === 'Appearance' && <Appearance prefs={prefs} />}
           {tab === 'Features' && <Features prefs={prefs} />}
           {tab === 'Storage' && <Storage onClose={onClose} />}
+          {tab === 'App' && <AppPanel />}
+          {tab === 'Versions' && <Versions />}
           {tab === 'About' && <About onOpenHelp={onOpenHelp} onOpenShortcuts={onOpenShortcuts} />}
         </div>
       </div>

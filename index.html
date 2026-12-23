@@ -4,10 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content="A private to-do list with projects, reminders and a day planner. It works offline, and your tasks stay on your device." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Promptuary Todos</title>
+    <title>Todos</title>
+    <meta name="application-name" content="Todos" />
+    <meta name="apple-mobile-web-app-title" content="Todos" />
+    <meta property="og:site_name" content="Promptuary Todos" />
+    <meta property="og:title" content="Promptuary Todos: a private to-do list" />
+    <meta property="og:description" content="Projects, reminders, a board and a day planner. It works offline, and your tasks stay on your device." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://todos.promptuary.in/" />
+    <meta property="og:image" content="https://todos.promptuary.in/icon-512.png" />
+    <link rel="canonical" href="https://todos.promptuary.in/" />
     <meta name="theme-color" content="#F4F3FA" />
     <script>
       // Apply the saved theme before first paint (keep in sync with src/themes.js)
@@ -18,7 +27,7 @@
         try {
           var raw = localStorage.getItem('todos-prefs')
           if (raw) p = JSON.parse(raw) || {}
-          else { var legacy = localStorage.getItem('theme'); if (legacy) p.theme = legacy }
+          else { try { p.highContrast = matchMedia('(prefers-contrast: more)').matches } catch (e) {} var legacy = localStorage.getItem('theme'); if (legacy) p.theme = legacy }
         } catch (e) {}
         var t = p.theme
         if (!t) { try { t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' } catch (e) { t = 'light' } }

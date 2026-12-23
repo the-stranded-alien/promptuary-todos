@@ -27,7 +27,8 @@ export const FocusMode = ({ onClose }) => {
 
   const doneRef = useRef(null)
   const backRef = useRef(null)
-  useDialogKeys(onClose, { focus: () => (doneRef.current ?? backRef.current)?.focus() })
+  const boxRef = useRef(null)
+  useDialogKeys(onClose, { box: boxRef, focus: () => (doneRef.current ?? backRef.current)?.focus() })
 
   // Keep the screen awake while focusing (re-acquired when the tab returns)
   useEffect(() => {
@@ -65,6 +66,7 @@ export const FocusMode = ({ onClose }) => {
 
   return (
     <div
+      ref={boxRef}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center"
       role="dialog"
       aria-modal="true"

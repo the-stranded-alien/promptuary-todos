@@ -4,6 +4,7 @@ import { Search, Plus, Folder, Tag, LayoutList, Sun, Palette, Contrast, Rows3, C
 import { useStore } from '../store/context.js'
 import { Dialog } from './ui/Dialog.jsx'
 import { requestPersist, PERSIST_DENIED_HELP } from '../utils/persist.js'
+import { useBackup } from '../hooks/useBackup.js'
 import { toast } from '../toast.js'
 import { usePrefs, setPrefs, resolvedTheme, withThemeTransition } from '../prefs.js'
 import { availableThemes } from '../themes.js'
@@ -20,6 +21,7 @@ const STATIC_COMMANDS = [
   { id: 'view-completed',label:'Go to Completed',   icon: CheckSquare,group: 'Views' },
   { id: 'view-stats',   label: 'Go to Stats',       icon: LayoutList, group: 'Views' },
   { id: 'view-board',   label: 'Go to Board',       icon: LayoutList, group: 'Views' },
+  { id: 'view-calendar',label: 'Go to Calendar',    icon: LayoutList, group: 'Views' },
   { id: 'view-trash',   label: 'Go to Trash',       icon: LayoutList, group: 'Views' },
 ]
 
@@ -37,6 +39,7 @@ const fuzzyMatch = (str, query) => {
 export const CommandPalette = ({ onClose, onNewProject, onNewTag, onOpenSettings, onOpenHelp, onShowShortcuts, onImport, quickAddRef }) => {
   const { state, dispatch } = useStore()
   const prefs = usePrefs()
+  const { downloadBackup } = useBackup()
   const appearanceCmds = useMemo(() => [
     ...availableThemes(prefs.extraThemes).map(t => ({
       id: `theme:${t.id}`, label: `Theme: ${t.label}${resolvedTheme(prefs) === t.id ? ' (current)' : ''}`, icon: Palette, group: 'Appearance',
@@ -47,10 +50,14 @@ export const CommandPalette = ({ onClose, onNewProject, onNewTag, onOpenSettings
     { id: 'settings:Appearance', label: 'Settings: Appearance and themes', icon: Palette, group: 'App' },
     { id: 'settings:Features', label: 'Settings: Features', icon: Settings, group: 'App' },
     { id: 'settings:Storage', label: 'Settings: Storage and backups', icon: Settings, group: 'App' },
+    { id: 'settings:App', label: 'Settings: Install Todos', icon: Settings, group: 'App' },
+    { id: 'settings:Versions', label: 'Settings: Versions and what’s new', icon: Settings, group: 'App' },
+    { id: 'settings:About', label: 'Settings: About', icon: Settings, group: 'App' },
     { id: 'help', label: 'Open help', icon: HelpCircle, group: 'App' },
     { id: 'import', label: 'Import tasks from Markdown or todo.txt…', icon: Download, group: 'Data' },
     { id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard, group: 'App' },
     { id: 'toggle-reduce-motion', label: prefs.reduceMotion ? 'Allow animations' : 'Reduce motion', icon: Settings, group: 'Appearance' },
+    { id: 'backup', label: 'Back up', icon: Download, group: 'Data' },
     { id: 'persist-storage', label: 'Keep my data on this device (persistent storage)', icon: Download, group: 'Data' },
     { id: 'toggle-density', label: prefs.density === 'compact' ? 'Use comfortable density' : 'Use compact density', icon: Rows3, group: 'Appearance' },
   ], [prefs])
@@ -101,6 +108,7 @@ export const CommandPalette = ({ onClose, onNewProject, onNewTag, onOpenSettings
     else if (item.id.startsWith('settings:')) onOpenSettings(item.id.slice(9))
     else if (item.id === 'help') onOpenHelp()
     else if (item.id === 'import') onImport()
+    else if (item.id === 'backup') { onClose(); downloadBackup().catch(() => {}) }
     else if (item.id === 'shortcuts') onShowShortcuts()
     else if (item.id === 'toggle-reduce-motion') { setPrefs(p => ({ reduceMotion: !p.reduceMotion })); onClose() }
     else if (item.id === 'persist-storage') {
@@ -128,7 +136,7 @@ export const CommandPalette = ({ onClose, onNewProject, onNewTag, onOpenSettings
       dispatch({ type: 'SELECT_TASK', id: item.taskId })
       onClose()
     }
-  }, [onClose, onNewProject, onNewTag, onOpenSettings, onOpenHelp, onShowShortcuts, onImport, quickAddRef, dispatch])
+  }, [onClose, onNewProject, onNewTag, onOpenSettings, onOpenHelp, onShowShortcuts, onImport, quickAddRef, dispatch, downloadBackup])
 
   // Group items; `ordered` is the display order used for highlighting and Enter
   const { groups, ordered } = useMemo(() => {

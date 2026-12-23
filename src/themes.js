@@ -21,13 +21,17 @@ export const THEMES = [
 
 export const getTheme = (id) => THEMES.find(t => t.id === id) ?? THEMES[0]
 
+export const isTheme = (id) => THEMES.some(t => t.id === id)
+
 export const themeClasses = (t) => t.classes ?? (t.id === 'light' || t.id === 'dark' ? [] : [`theme-${t.id}`])
 
 export const ALL_THEME_CLASSES = [...new Set(['dark', ...THEMES.flatMap(themeClasses)])]
 
 export const availableThemes = (extra) => THEMES.filter(t => extra || !t.extra)
 
+// The header button: light and dark, or through every theme when the additional ones are on
 export const nextTheme = (currentId, extra) => {
+  if (!extra) return getTheme(currentId).dark ? 'light' : 'dark'
   const list = availableThemes(extra)
   const i = list.findIndex(t => t.id === currentId)
   return list[(i + 1) % list.length].id

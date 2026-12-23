@@ -37,9 +37,15 @@ import { ShareDialog } from './components/Share/ShareDialog.jsx'
 import { SharePreview } from './components/Share/SharePreview.jsx'
 import { ImportDialog } from './components/Share/ImportDialog.jsx'
 import { decodeShare, SHARE_PREFIX } from './utils/share.js'
+import { RestoreDialog } from './components/RestoreDialog.jsx'
+import { WhatsNew } from './components/WhatsNew.jsx'
+import { ErrorBoundary } from './components/ErrorBoundary.jsx'
+import { useBackup, backupIsDue } from './hooks/useBackup.js'
 import { Toaster } from './components/ui/Toaster.jsx'
 import { toast, currentToast } from './toast.js'
 import { TooltipLayer } from './components/ui/TooltipLayer.jsx'
+
+const VIEW_NAMES = { inbox: 'Inbox', today: 'Today', plan: 'My day', upcoming: 'Upcoming', all: 'All tasks', completed: 'Completed', board: 'Board', calendar: 'Calendar', stats: 'Stats', trash: 'Trash' }
 
 // ── Inner app (needs store context) ───────────────────────
 const AppInner = () => {
@@ -67,7 +73,43 @@ const AppInner = () => {
   const [sharePreview, setSharePreview]         = useState(null) // decoded share data
   const [importOf, setImportOf]                 = useState(null) // { text?, name?, projectId? }
 
+  const { downloadBackup } = useBackup()
+
   useEffect(() => { registerServiceWorker() }, [])
+
+  // ── Tab title: the app's name, or the page inside it ─────
+  const { view: openView, projects, tags, lists } = state
+  useEffect(() => {
+    const [kind, id] = openView.split(':')
+    const name = id
+      ? ({ project: projects, tag: tags, list: lists }[kind] ?? []).find(x => x.id === id)?.name
+      : openView === prefs.defaultView ? null : VIEW_NAMES[openView]
+    document.title = name ? `${kind === 'tag' ? '#' : ''}${name} · Todos` : 'Todos'
+  }, [openView, projects, tags, lists, prefs.defaultView])
+
+  // ── A change that couldn't be saved is never silent ──────
+  useEffect(() => {
+    const onFail = (e) => {
+      const full = e.detail?.name === 'QuotaExceededError'
+      toast({
+        message: full ? 'Couldn’t save: this browser’s storage is full. Back up now, then delete something you don’t need.' : 'Couldn’t save that change. Back up now, then reload the page.',
+        tone: 'warning', duration: 0,
+        action: { label: 'Back up', onClick: () => { downloadBackup().catch(() => toast({ message: 'The backup couldn’t be made either. Reload the page and try again.', tone: 'warning', duration: 9000 })) } },
+      })
+    }
+    window.addEventListener('todos:save-failed', onFail)
+    return () => window.removeEventListener('todos:save-failed', onFail)
+  }, [downloadBackup])
+
+  // ── Monthly backup reminder ──────────────────────────────
+  useEffect(() => {
+    if (state.loading || state.loadError) return
+    const t = setTimeout(() => {
+      if (currentToast() || !backupIsDue(state.tasks.length)) return
+      toast({ message: 'It’s been a month since your last backup.', duration: 12000, action: { label: 'Back up', onClick: () => { downloadBackup().catch(() => {}) } } })
+    }, 20000)
+    return () => clearTimeout(t)
+  }, [state.loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Reminders (scheduled while the app is open) ─────────
   const openTask = useCallback((id) => dispatch({ type: 'SELECT_TASK', id }), [dispatch])
@@ -214,12 +256,21 @@ const AppInner = () => {
     )
   }
 
+  if (state.loadError) {
+    return (
+      <main className="page-message" role="alert">
+        <h1 className="view-title">Todos can’t open its storage</h1>
+        <p>This browser didn’t let Todos read your tasks. Nothing was changed or deleted. Close other Todos tabs and reload. If you’re in a private window, or site data is blocked, use a normal window.</p>
+        <button type="button" className="btn btn-primary" onClick={() => location.reload()}>Reload</button>
+      </main>
+    )
+  }
+
   return (
     <IconStyleContext.Provider value={iconStyle}>
     <div className="app-shell">
       {/* Header */}
       <Header
-        onShowShortcuts={() => setShowShortcuts(true)}
         onOpenHelp={() => setShowHelp(true)}
         onOpenSettings={() => setSettingsAt('Workspace')}
         onOpenCommandPalette={() => setCommandPalette(true)}
@@ -241,6 +292,7 @@ const AppInner = () => {
         <main className="flex flex-1 min-w-0 overflow-hidden">
           {/* Task list or special view */}
           <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
+            <ErrorBoundary view={view} onStorage={() => setSettingsAt('Storage')}>
             {view === 'trash' ? (
               <TrashView />
             ) : view === 'board' ? (
@@ -254,6 +306,7 @@ const AppInner = () => {
             ) : (
               <TaskList quickAddRef={quickAddRef} onEditList={setListEditor} onShare={(name, tasks) => setShareOf({ name, tasks })} onImport={(o) => setImportOf(o ?? {})} />
             )}
+            </ErrorBoundary>
           </div>
 
           {/* Detail panel */}
@@ -316,6 +369,9 @@ const AppInner = () => {
           onClose={() => setTagEditor(null)}
         />
       )}
+
+      <RestoreDialog />
+      <WhatsNew hasTasks={state.tasks.length > 0} onShowAll={() => setSettingsAt('Versions')} />
 
       {/* Bulk actions */}
       <BulkActionsBar onShare={(name, tasks) => setShareOf({ name, tasks })} />

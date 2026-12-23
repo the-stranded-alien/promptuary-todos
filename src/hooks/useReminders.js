@@ -33,8 +33,8 @@ export const useReminders = ({ onOpenTask }) => {
     if (!prefs.reminders || !('Notification' in window) || Notification.permission !== 'granted') return
     const opts = {
       body: `${task.title} · ${when(task)}`,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
       tag: `reminder-${task.id}`,
       requireInteraction: true,
       data: { taskId: task.id },

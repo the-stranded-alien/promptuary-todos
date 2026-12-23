@@ -1,10 +1,11 @@
 // ── Header ─────────────────────────────────────────────────
 import { useRef, useEffect } from 'react'
-import { Search, Command, HelpCircle, Download, Upload, PanelLeftClose, PanelLeft, X, Settings, Calendar } from '../icons.jsx'
+import { Search, Command, HelpCircle, Download, Upload, PanelLeftClose, PanelLeft, X, Settings, Calendar, MoreHorizontal } from '../icons.jsx'
 import { useStore } from '../store/context.js'
 import { usePrefs, setPrefs, resolvedTheme, withThemeTransition } from '../prefs.js'
 import { useBackup } from '../hooks/useBackup.js'
 import { exportCalendar } from '../utils/calendarExport.js'
+import { useMediaQuery, NARROW } from '../hooks/useMediaQuery.js'
 import { getTheme, nextTheme } from '../themes.js'
 import { ThemeIcon } from './ThemeIcon.jsx'
 import { IconButton } from './ui/IconButton.jsx'
@@ -28,7 +29,20 @@ export const Header = ({ onOpenHelp, onOpenSettings, onOpenCommandPalette, sideb
 
   const { downloadBackup, downloadCSV, restoreFromInput } = useBackup()
 
-  const themeLabel = `Theme: ${getTheme(theme).label} (switch to ${getTheme(upcoming).label})`
+  const narrow = useMediaQuery(NARROW)
+  const themeLabel = `Switch to ${getTheme(upcoming).label.toLowerCase()} theme`
+  const dataItems = [
+    { label: 'Back up (.json)', icon: Download, onSelect: () => { downloadBackup().catch(() => {}) } },
+    { label: 'Export tasks as CSV', icon: Download, onSelect: downloadCSV },
+    { label: 'Export to calendar (.ics)', icon: Calendar, onSelect: () => exportCalendar(state.tasks) },
+    { separator: true },
+    { label: 'Restore…', icon: Upload, onSelect: () => fileRef.current?.click() },
+  ]
+  const goHome = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return // a new tab or window
+    e.preventDefault()
+    dispatch({ type: 'SET_VIEW', view: prefs.defaultView })
+  }
 
   return (
     <header className="app-header surface-header no-print">
@@ -40,10 +54,10 @@ export const Header = ({ onOpenHelp, onOpenSettings, onOpenCommandPalette, sideb
           aria-expanded={sidebarVisible}
           tooltipAlign="start"
         />
-        <span className="lockup">
-          <img src="/promptuary-mark.svg" alt="Promptuary Todos" width="28" height="28" />
-          <span className="lockup-text" aria-hidden="true"><b>Promptuary</b> <span>Todos</span></span>
-        </span>
+        <a className="lockup" href="/" aria-label="Promptuary Todos, home" onClick={goHome}>
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <span className="lockup-text"><b>Promptuary</b> <span>Todos</span></span>
+        </a>
       </div>
 
       <div className="header-search relative" role="search" aria-label="Search tasks">
@@ -72,25 +86,30 @@ export const Header = ({ onOpenHelp, onOpenSettings, onOpenCommandPalette, sideb
       </div>
 
       <div className="header-end">
-        <IconButton label="Command palette" tooltip="Command palette (Ctrl/⌘+K)" icon={Command} onClick={onOpenCommandPalette} />
-        <MenuButton
-          label="Download and restore"
-          icon={Download}
-          buttonProps={{ 'data-feat': 'success' }}
-          items={[
-            { label: 'Download backup (.json)', icon: Download, onSelect: downloadBackup },
-            { label: 'Export tasks as CSV', icon: Download, onSelect: downloadCSV },
-            { label: 'Export to calendar (.ics)', icon: Calendar, onSelect: () => exportCalendar(state.tasks) },
-            { separator: true },
-            { label: 'Restore from backup…', icon: Upload, onSelect: () => fileRef.current?.click() },
-          ]}
-        />
-        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={restoreFromInput} aria-label="Restore from backup file" tabIndex={-1} />
-        <IconButton label="Help" icon={HelpCircle} onClick={onOpenHelp} />
+        {narrow ? (
+          <MenuButton
+            label="More"
+            icon={MoreHorizontal}
+            align="end"
+            items={[
+              { label: 'Command palette', icon: Command, onSelect: onOpenCommandPalette },
+              { label: themeLabel, icon: ({ size }) => <ThemeIcon theme={upcoming} size={size} />, onSelect: cycleTheme },
+              { separator: true },
+              ...dataItems,
+            ]}
+          />
+        ) : (
+          <>
+            <MenuButton label="Back up and export" icon={Download} buttonProps={{ 'data-feat': 'success' }} items={dataItems} />
+            <IconButton label="Command palette" tooltip="Command palette (Ctrl/⌘+K)" icon={Command} onClick={onOpenCommandPalette} />
+            <IconButton label={themeLabel} onClick={cycleTheme}>
+              <ThemeIcon key={theme} theme={theme} size={16} className="theme-icon-enter" />
+            </IconButton>
+          </>
+        )}
+        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={restoreFromInput} aria-label="Backup file" tabIndex={-1} />
         <IconButton label="Settings" tooltip="Settings (Ctrl/⌘+,)" icon={Settings} onClick={onOpenSettings} />
-        <IconButton label={themeLabel} onClick={cycleTheme} tooltipAlign="end">
-          <ThemeIcon key={theme} theme={theme} size={16} className="theme-icon-enter" />
-        </IconButton>
+        <IconButton label="Help" icon={HelpCircle} onClick={onOpenHelp} tooltipAlign="end" />
       </div>
     </header>
   )

@@ -9,6 +9,14 @@ const MAX_SNAPSHOTS = 5
 
 let _db = null
 
+// Every write goes through here, so a full disk or a blocked database is never silent
+const saves = (write) => async (...args) => {
+  try { return await write(...args) } catch (e) {
+    window.dispatchEvent(new CustomEvent('todos:save-failed', { detail: e }))
+    throw e
+  }
+}
+
 export const getDB = async () => {
   if (_db) return _db
   _db = await openDB(DB_NAME, DB_VERSION, {
@@ -42,6 +50,7 @@ export const getDB = async () => {
       // Another tab needs a newer schema: let it upgrade
       _db?.close(); _db = null
     },
+    terminated() { _db = null },
   })
   return _db
 }
@@ -57,31 +66,45 @@ export const getTask = async (id) => {
   return db.get('tasks', id)
 }
 
-export const putTask = async (task) => {
+export const putTask = saves(async (task) => {
   const db = await getDB()
   await db.put('tasks', { ...task, updatedAt: task.updatedAt ?? Date.now() })
   announceChange()
-}
+})
 
-export const putTasks = async (tasks) => {
+// Change one task without losing what another tab saved a moment ago: read and
+// write in one transaction. Returns { prev, next }, or null if it's gone.
+export const changeTask = saves(async (id, change) => {
+  const db = await getDB()
+  const tx = db.transaction('tasks', 'readwrite')
+  const prev = await tx.store.get(id)
+  if (!prev) { await tx.done; return null }
+  const next = { ...prev, ...change(prev) }
+  await tx.store.put(next)
+  await tx.done
+  announceChange()
+  return { prev, next }
+})
+
+export const putTasks = saves(async (tasks) => {
   const db = await getDB()
   const tx = db.transaction('tasks', 'readwrite')
   await Promise.all([...tasks.map(t => tx.store.put(t)), tx.done])
   announceChange()
-}
+})
 
-export const deleteTasks = async (ids) => {
+export const deleteTasks = saves(async (ids) => {
   const db = await getDB()
   const tx = db.transaction('tasks', 'readwrite')
   await Promise.all([...ids.map(id => tx.store.delete(id)), tx.done])
   announceChange()
-}
+})
 
-export const deleteTask = async (id) => {
+export const deleteTask = saves(async (id) => {
   const db = await getDB()
   await db.delete('tasks', id)
   announceChange()
-}
+})
 
 // ── Project helpers ────────────────────────────────────────
 export const getProjects = async () => {
@@ -89,17 +112,17 @@ export const getProjects = async () => {
   return db.getAll('projects')
 }
 
-export const putProject = async (project) => {
+export const putProject = saves(async (project) => {
   const db = await getDB()
   await db.put('projects', project)
   announceChange()
-}
+})
 
-export const deleteProject = async (id) => {
+export const deleteProject = saves(async (id) => {
   const db = await getDB()
   await db.delete('projects', id)
   announceChange()
-}
+})
 
 // ── Tag helpers ────────────────────────────────────────────
 export const getTags = async () => {
@@ -107,17 +130,17 @@ export const getTags = async () => {
   return db.getAll('tags')
 }
 
-export const putTag = async (tag) => {
+export const putTag = saves(async (tag) => {
   const db = await getDB()
   await db.put('tags', tag)
   announceChange()
-}
+})
 
-export const deleteTag = async (id) => {
+export const deleteTag = saves(async (id) => {
   const db = await getDB()
   await db.delete('tags', id)
   announceChange()
-}
+})
 
 // ── History helpers ────────────────────────────────────────
 export const addHistory = async (entry) => {
@@ -145,7 +168,7 @@ export const exportAll = async () => {
   return { tasks, projects, tags, history, trash, lists, exportedAt: Date.now() }
 }
 
-export const importAll = async (data) => {
+export const importAll = saves(async (data) => {
   const db = await getDB()
   const stores = ['tasks', 'projects', 'tags', 'history', 'trash', 'lists']
   const tx = db.transaction(stores, 'readwrite')
@@ -160,7 +183,7 @@ export const importAll = async (data) => {
   ])
   await tx.done
   announceChange()
-}
+})
 
 // ── Snapshots (kept before risky operations) ───────────────
 export const saveSnapshot = async (reason, data) => {
@@ -177,6 +200,21 @@ export const getSnapshots = async () => {
   return (await db.getAll('snapshots')).sort((a, b) => b.createdAt - a.createdAt)
 }
 
+// Everything people made, and the saved copies of it. Settings stay.
+// Returns what was there, for putBackAll.
+export const deleteAll = saves(async () => {
+  const before = { data: await exportAll(), snapshots: await getSnapshots() }
+  await importAll({})
+  await (await getDB()).clear('snapshots')
+  return before
+})
+
+export const putBackAll = saves(async ({ data, snapshots }) => {
+  await importAll(data)
+  const db = await getDB()
+  await Promise.all(snapshots.map(s => db.put('snapshots', s)))
+})
+
 // ── Trash ──────────────────────────────────────────────────
 export const getTrash = async () => {
   const db = await getDB()
@@ -184,7 +222,7 @@ export const getTrash = async () => {
 }
 
 // Move tasks into the trash (one transaction: tasks out, trash in)
-export const trashTasks = async (tasks, batch, deletedAt = Date.now()) => {
+export const trashTasks = saves(async (tasks, batch, deletedAt = Date.now()) => {
   const db = await getDB()
   const tx = db.transaction(['tasks', 'trash'], 'readwrite')
   await Promise.all([
@@ -193,10 +231,10 @@ export const trashTasks = async (tasks, batch, deletedAt = Date.now()) => {
     tx.done,
   ])
   announceChange()
-}
+})
 
 // Move tasks back out of the trash
-export const untrashTasks = async (tasks) => {
+export const untrashTasks = saves(async (tasks) => {
   const db = await getDB()
   const tx = db.transaction(['tasks', 'trash'], 'readwrite')
   await Promise.all([
@@ -205,21 +243,21 @@ export const untrashTasks = async (tasks) => {
     tx.done,
   ])
   announceChange()
-}
+})
 
-export const putTrash = async (entries) => {
+export const putTrash = saves(async (entries) => {
   const db = await getDB()
   const tx = db.transaction('trash', 'readwrite')
   await Promise.all([...entries.map(e => tx.store.put(e)), tx.done])
   announceChange()
-}
+})
 
-export const deleteFromTrash = async (ids) => {
+export const deleteFromTrash = saves(async (ids) => {
   const db = await getDB()
   const tx = db.transaction('trash', 'readwrite')
   await Promise.all([...ids.map(id => tx.store.delete(id)), tx.done])
   announceChange()
-}
+})
 
 // Drop entries older than TRASH_DAYS; returns how many were removed
 export const purgeTrash = async (now = Date.now()) => {
@@ -230,5 +268,5 @@ export const purgeTrash = async (now = Date.now()) => {
 
 // ── Smart lists ────────────────────────────────────────────
 export const getLists = async () => (await getDB()).getAll('lists')
-export const putList = async (list) => { await (await getDB()).put('lists', list); announceChange() }
-export const deleteList = async (id) => { await (await getDB()).delete('lists', id); announceChange() }
+export const putList = saves(async (list) => { await (await getDB()).put('lists', list); announceChange() })
+export const deleteList = saves(async (id) => { await (await getDB()).delete('lists', id); announceChange() })

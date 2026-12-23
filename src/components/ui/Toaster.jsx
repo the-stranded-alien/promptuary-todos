@@ -1,11 +1,16 @@
 // ── Toast host: bottom centre, polite live region ──────────
+// While a dialog is open it lives inside the dialog, where keyboards and
+// screen readers can reach it.
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { useTopDialog } from '../../hooks/useDialogKeys.js'
 import { useToast, dismissToast } from '../../toast.js'
 import { CheckCircle2, AlertTriangle, X } from '../../icons.jsx'
 import { IconButton } from './IconButton.jsx'
 
 export const Toaster = () => {
   const t = useToast()
+  const dialog = useTopDialog()
 
   useEffect(() => {
     if (!t || !t.duration) return
@@ -13,7 +18,7 @@ export const Toaster = () => {
     return () => clearTimeout(id)
   }, [t])
 
-  return (
+  const region = (
     <div className="toast-region" role="status" aria-live="polite">
       {t && (
         <div key={t.id} className={`toast toast-${t.tone} anim-slide-up no-print`}>
@@ -34,4 +39,5 @@ export const Toaster = () => {
       )}
     </div>
   )
+  return dialog ? createPortal(region, dialog) : region
 }

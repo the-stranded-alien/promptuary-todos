@@ -187,4 +187,27 @@ describe('store: never lose data', () => {
     await act(async () => { await h.current.restoreVersion(t.id, entry.diff.before) })
     expect(h.current.state.tasks[0]).toMatchObject({ title: 'v1', notes: 'n1' })
   })
+
+  it('undoing an edit leaves the fields another tab changed', async () => {
+    const h = await setup()
+    let t
+    await act(async () => { t = await h.current.createTask({ title: 'Before' }) })
+    await act(async () => { await h.current.updateTask(t.id, { title: 'After' }) })
+    await db.changeTask(t.id, () => ({ priority: 3 })) // the other tab
+    await act(async () => { await h.current.undo() })
+    expect(await db.getTask(t.id)).toMatchObject({ title: 'Before', priority: 3 })
+  })
+
+  it('delete everything removes the saved copies too, and undo brings it all back', async () => {
+    const h = await setup()
+    await act(async () => { await h.current.createTask({ title: 'Keep me' }) })
+    await db.saveSnapshot('test', await db.exportAll())
+    const copies = (await db.getSnapshots()).length
+    await act(async () => { await h.current.deleteEverything() })
+    expect(h.current.state.tasks).toHaveLength(0)
+    expect(await db.getSnapshots()).toHaveLength(0)
+    await act(async () => { await h.current.undo() })
+    expect(titles(h)).toEqual(['Keep me'])
+    expect(await db.getSnapshots()).toHaveLength(copies)
+  })
 })

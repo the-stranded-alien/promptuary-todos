@@ -26,7 +26,7 @@ const chime = () => {
 
 const notify = (title, body) => {
   if (document.visibilityState !== 'hidden' || !('Notification' in window) || Notification.permission !== 'granted') return
-  const opts = { body, icon: '/icons/icon-192.png', tag: 'pomodoro' }
+  const opts = { body, icon: '/icon-192.png', tag: 'pomodoro' }
   if (navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => {})
   else try { new Notification(title, opts) } catch { /* not allowed */ }
 }

@@ -62,7 +62,7 @@ export const HELP_SECTIONS = [
       'Set a reminder in a task’s details: at the due time, 10 minutes, 1 hour or 1 day before, or at a specific time. All-day tasks remind at 9am.',
       'Reminders show inside Todos while it’s open. Turn on Settings → Features → Reminder notifications to get system notifications with Done and Snooze 10 min.',
       'Browsers can’t wake a web app at an exact time, so reminders that came due while Todos was closed are listed when you open it again.',
-      'For an alarm even when Todos is closed, use “Add to calendar” in a task’s details, or Download → Export to calendar (.ics) for every dated task. Repeats and reminders come along.',
+      'For an alarm even when Todos is closed, use “Add to calendar” in a task’s details, or Back up and export → Export to calendar (.ics) for every dated task. Repeats and reminders come along.',
     ],
   },
   {
@@ -80,22 +80,23 @@ export const HELP_SECTIONS = [
       'Every change can be undone: press Ctrl/⌘+Z (outside text fields) or use Undo in the message at the bottom. Ctrl/⌘+Shift+Z redoes.',
       'Deleting never asks first; it shows Undo instead, and the task goes to the Trash for 30 days. Restore it from Trash in the sidebar.',
       'A task’s History (in its details) lists every change. Restore puts back the earlier name, notes, date or other fields.',
-      'Restoring a backup saves a copy of your current data first. Find saved copies in Settings → Storage.',
+      'Restoring a backup shows what’s in it, then adds it to what you have or replaces it. A copy of your current data is saved first. Find saved copies in Settings → Storage.',
     ],
   },
   {
     id: 'data', title: 'Your data and privacy',
     body: [
       'Everything is stored in this browser on this device. There’s no server involved: no account, no uploads, no tracking.',
-      'Download backup (from the Download menu or Settings → Storage) saves one .json file. Restore from backup brings it back on any device.',
-      'Open the app in two tabs and changes show up in both.',
+      'Back up (in the Back up and export menu, or Settings → Storage) saves one .json file. Restore… brings it back on any device: add it to what’s there, or replace everything.',
+      'Open Todos in two tabs and changes, including settings, show up in both.',
+      'Delete everything is in Settings → Storage. You can undo it until you close Todos.',
       'Ask the browser to keep your data permanently in Settings → Storage → Keep my data.',
     ],
   },
   {
     id: 'install', title: 'Install and offline',
     body: [
-      'Install Todos as an app from your browser’s address bar or menu (Chrome, Edge; on iPhone use Share → Add to Home Screen).',
+      'Install Todos in Settings → App, or from your browser’s address bar or menu (on iPhone use Share → Add to Home Screen).',
       'After the first visit it works offline, including reloads. Changes are saved on the device as you make them.',
       'Installed apps get shortcuts (right-click or long-press the icon): New task and Today.',
       'On Android and ChromeOS you can share a link or text from another app to Todos to turn it into a task.',
@@ -115,7 +116,7 @@ export const HELP_SECTIONS = [
   {
     id: 'appearance', title: 'Themes and display',
     body: [
-      'The theme button in the header cycles Light, Dark and Sepia. Settings → Appearance has live previews, more themes, high contrast, density and reduce motion.',
+      'The theme button in the header switches light and dark. With additional themes on, it steps through them all. Settings → Appearance has live previews, Sepia and more themes, high contrast, density and reduce motion.',
       'The app follows your device’s light/dark setting until you pick a theme.',
     ],
   },

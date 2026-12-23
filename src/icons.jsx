@@ -11,7 +11,7 @@ import {
   Leaf as PLeaf, Microphone, VoiceOff, Moon as PMoon, Music as PMusic, Platte, MenuUnfoldOne, MenuFoldOne,
   Play as PPlay, Square as PSquare, Plus as PPlus, LoopOnce, RowHeight, Search as PSearch, Snowflake as PSnowflake,
   Star as PStar, Sun as PSun, SunOne, Sunrise as PSunrise, TagOne, Delete, Upload as PUpload, Waves as PWaves,
-  Close, Lightning, Inbox as PInbox, ChartHistogram, Edit, PreviewOpen, PreviewClose, Copy as PCopy, SettingTwo, Keyboard as PKeyboard, Magic, Remind, Time, Lock as PLock, Fire, ShareOne, More, LinkOne, FileText as PFileText, ViewGridDetail, Schedule,
+  Close, Lightning, Inbox as PInbox, ChartHistogram, Edit, PreviewOpen, PreviewClose, Copy as PCopy, SettingTwo, Keyboard as PKeyboard, Magic, Remind, Time, Lock as PLock, Fire, ShareOne, More, LinkOne, FileText as PFileText, ViewGridDetail, Schedule, Computer, SettingConfig, HardDisk, History as PHistory, Info as PInfo, Shield as PShield, ListCheckbox,
 } from '@icon-park/react'
 
 const SLOTS = ['#0a0b01', '#0a0b02', '#0a0b03', '#0a0b04'] // outer stroke, outer fill, inner stroke, inner fill
@@ -111,6 +111,13 @@ export const Trash2 = make(Delete, 'Trash2')
 export const Upload = make(PUpload, 'Upload')
 export const Waves = make(PWaves, 'Waves')
 export const X = make(Close, 'X')
+export const Device = make(Computer, 'Device')
+export const Sliders = make(SettingConfig, 'Sliders')
+export const Storage = make(HardDisk, 'Storage')
+export const History = make(PHistory, 'History')
+export const Info = make(PInfo, 'Info')
+export const Shield = make(PShield, 'Shield')
+export const Workspace = make(ListCheckbox, 'Workspace')
 export const Zap = make(Lightning, 'Zap')
 
 // Project icons are stored by name in the data; map them here.

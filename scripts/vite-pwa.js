@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const SKIP = new Set(['CNAME', 'sw.js', 'precache-manifest.json'])
+const SKIP = new Set(['CNAME', 'sw.js', 'precache-manifest.json', 'asset-manifest.json'])
 
 const walk = (dir) => readdirSync(dir).flatMap(name => {
   const p = join(dir, name)
@@ -34,6 +34,8 @@ export const pwa = ({ swSrc = 'src/sw.js' } = {}) => {
       const urls = ['/', ...files.map(f => `/${f}`)]
 
       writeFileSync(join(outDir, 'precache-manifest.json'), JSON.stringify({ version, files: urls }, null, 2))
+      // For scripts/keep-previous-assets.mjs: what this build is made of
+      writeFileSync(join(outDir, 'asset-manifest.json'), JSON.stringify({ build: version, assets: files.filter(f => f.startsWith('assets/')) }))
       const sw = readFileSync(swSrc, 'utf8').replaceAll("'__SW_VERSION__'", `'${version}'`)
       if (sw.includes("'__SW_VERSION__'")) throw new Error('sw.js version placeholder was not replaced')
       writeFileSync(join(outDir, 'sw.js'), sw)

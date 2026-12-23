@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 const OUT = resolve(process.argv[2] || 'e2e/out')
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CHROME = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
 const AXE = readFileSync(resolve('node_modules/axe-core/axe.min.js'), 'utf8')
 mkdirSync(OUT, { recursive: true })
 
@@ -42,7 +42,7 @@ const seed = async (page) => {
   await page.locator('.task-title', { hasText: 'Old idea' }).waitFor({ state: 'detached' })
 }
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true })
+const browser = await chromium.launch({ ...CHROME, headless: true })
 const failures = []
 for (const width of WIDTHS) {
   const height = 860
@@ -170,12 +170,12 @@ for (const width of WIDTHS) {
         await page.getByRole('button', { name: 'New project' }).click()
       }, async () => { await page.keyboard.press('Escape') }],
       ['navigation drawer', async () => { await page.getByRole('button', { name: /sidebar$/ }).click() }, async () => { await page.getByRole('button', { name: /sidebar$/ }).first().click().catch(() => page.keyboard.press('Escape')) }],
-      ['header menu', async () => { await page.getByRole('button', { name: 'Download and restore' }).click() }, async () => { await page.keyboard.press('Escape') }],
+      ['header menu', async () => { await page.getByRole('button', { name: width <= 768 ? 'More' : 'Back up and export', exact: true }).click() }, async () => { await page.keyboard.press('Escape') }],
       ['task context menu', async () => { await page.locator('.task-row').first().click({ button: 'right' }) }, async () => { await page.keyboard.press('Escape') }],
       ['focus mode', async () => { await page.keyboard.press('f') }, async () => { await page.keyboard.press('Escape') }],
-      ...['Workspace', 'Appearance', 'Features', 'Storage', 'About'].map(tab => [`settings ${tab}`, async () => {
+      ...['Workspace', 'Appearance', 'Features', 'Storage', 'App', 'Versions', 'About'].map(tab => [`settings ${tab}`, async () => {
         await page.keyboard.press('Control+,')
-        await page.getByRole('tab', { name: tab }).click()
+        await page.getByRole('tab', { name: tab, exact: true }).click()
       }, async () => { await page.keyboard.press('Escape') }]),
       ['help', async () => { await page.getByRole('button', { name: 'Help', exact: true }).click(); await page.keyboard.type('task') }, async () => { await page.keyboard.press('Escape') }],
     ]

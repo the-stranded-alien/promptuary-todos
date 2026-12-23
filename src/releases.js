@@ -1,5 +1,16 @@
-// ── Release notes, newest first (Settings → About) ─────────
+// ── Release notes, newest first (Settings → Versions). Four notes at most ─────────
 export const RELEASES = [
+  {
+    version: '0.3.0',
+    date: '2026-12-23',
+    title: 'Safer data, and the same Settings as every app',
+    notes: [
+      'Restoring a backup shows what’s inside first, and can add it to what you have instead of replacing it.',
+      'Settings follow in every open tab, undo leaves changes from another tab alone, and you’re told if something can’t be saved.',
+      'Settings has App, Versions and About sections, the date of your last backup, and Delete everything.',
+      'Todos has its own logo. In the header, Settings and Help are now last, and the theme button switches light and dark.',
+    ],
+  },
   {
     version: '0.2.0',
     date: '2026-12-22',

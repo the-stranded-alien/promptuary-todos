@@ -23,6 +23,7 @@ const initialState = {
   trash: [],             // [{ id, task, deletedAt, batch }]
   lists: [],             // smart lists
   loading: true,
+  loadError: false,      // the browser wouldn't open the database
   view: 'inbox',         // inbox|today|upcoming|all|completed|calendar|stats|project:id|tag:id
   selectedTaskId: null,
   searchQuery: '',
@@ -51,6 +52,7 @@ const upsert = (list, items) => {
 const reducer = (state, action) => {
   switch (action.type) {
     case 'LOAD': return { ...state, ...action.payload, loading: false }
+    case 'LOAD_FAILED': return { ...state, loading: false, loadError: true }
 
     // Data replaced from IndexedDB (restore, another tab): keep UI state valid
     case 'SYNC': {
@@ -178,7 +180,7 @@ export const StoreProvider = ({ children }) => {
       if (!alive) return
       const activeTimer = tasks.find(t => t.timerStartedAt != null)
       dispatch({ type: 'LOAD', payload: { tasks, projects, tags, trash, lists, activeTimerTaskId: activeTimer?.id ?? null } })
-    })()
+    })().catch((e) => { console.error(e); if (alive) dispatch({ type: 'LOAD_FAILED' }) })
     return () => { alive = false }
   }, [])
 
@@ -286,14 +288,20 @@ export const StoreProvider = ({ children }) => {
 
   // opts.coalesce: rapid edits with the same key become one undo step
   const updateTask = useCallback(async (id, changes, opts = {}) => {
-    const prev = await db.getTask(id)
-    if (!prev) return
-    const next = { ...prev, ...changes, updatedAt: Date.now() }
-    await writeTasks([next])
-    if (!opts.silent) await history(id, 'updated', { before: Object.fromEntries(Object.keys(changes).map(k => [k, prev[k]])), after: changes })
-    pushUndo(() => writeTasks([prev]), () => writeTasks([next]), opts.coalesce ? `${id}:${opts.coalesce}` : undefined)
+    // Only these fields change, also on undo: another tab may have changed the others
+    const set = async (fields) => {
+      const done = await db.changeTask(id, () => fields)
+      if (done) dispatch({ type: 'UPSERT_TASKS', tasks: [done.next] })
+      return done
+    }
+    const done = await set({ ...changes, updatedAt: Date.now() })
+    if (!done) return
+    const { prev, next } = done
+    const before = Object.fromEntries(Object.keys(changes).map(k => [k, prev[k]]))
+    if (!opts.silent) await history(id, 'updated', { before, after: changes })
+    pushUndo(() => set({ ...before, updatedAt: prev.updatedAt }), () => set({ ...changes, updatedAt: next.updatedAt }), opts.coalesce ? `${id}:${opts.coalesce}` : undefined)
     return next
-  }, [pushUndo, writeTasks])
+  }, [pushUndo])
 
   const completeTask = useCallback((id) => grouped(async () => {
     const task = await db.getTask(id)
@@ -647,6 +655,15 @@ export const StoreProvider = ({ children }) => {
     )
   }, [pushUndo, reloadAll])
 
+  const deleteEverything = useCallback(async () => {
+    const before = await db.deleteAll()
+    await reloadAll()
+    pushUndo(
+      async () => { await db.putBackAll(before); await reloadAll() },
+      async () => { await db.deleteAll(); await reloadAll() },
+    )
+  }, [pushUndo, reloadAll])
+
   // ── Import (pasted text, files, share links): one undo step ──
   // items: { title, done, priority, dueDate, dueTime, tags: [names], project, notes, children }
   const importItems = useCallback((items, { projectId = null, newProjectName = null } = {}) => grouped(async () => {
@@ -700,7 +717,7 @@ export const StoreProvider = ({ children }) => {
     restoreFromTrash, deletePermanently, emptyTrash, restoreVersion,
     createList, updateList, deleteList, importItems, moveCard, planTasks,
     undo, redo,
-    importData, reloadAll,
+    importData, deleteEverything, reloadAll,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

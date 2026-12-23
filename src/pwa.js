@@ -1,4 +1,5 @@
 // ── Service worker registration + update notice ────────────
+import { useSyncExternalStore } from 'react'
 import { toast } from './toast.js'
 
 export const registerServiceWorker = () => {
@@ -24,4 +25,27 @@ export const registerServiceWorker = () => {
     // Check for a new version when the app comes back to the foreground
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}) })
   }).catch(() => {})
+}
+
+// ── Installing ─────────────────────────────────────────────
+let prompt = null
+let installed = false
+const listeners = new Set()
+const tell = () => listeners.forEach(l => l())
+if (typeof window !== 'undefined') {
+  installed = window.matchMedia('(display-mode: standalone)').matches
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; tell() })
+  window.addEventListener('appinstalled', () => { installed = true; prompt = null; tell() })
+}
+// 'installed' | 'available' | 'unavailable'
+export const useInstall = () => useSyncExternalStore(
+  (l) => { listeners.add(l); return () => listeners.delete(l) },
+  () => (installed ? 'installed' : prompt ? 'available' : 'unavailable'),
+)
+export const install = async () => {
+  const p = prompt
+  if (!p) return
+  prompt = null
+  await p.prompt()
+  tell()
 }

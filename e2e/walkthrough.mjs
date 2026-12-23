@@ -4,10 +4,11 @@ import { chromium } from 'playwright-core'
 import { readFile } from 'node:fs/promises'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ executablePath: CHROME, headless: true })
+const CHROME = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
+const browser = await chromium.launch({ ...CHROME, headless: true })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true })
 const page = await ctx.newPage()
+page.setDefaultTimeout(10000)
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -259,7 +260,7 @@ await step('completed view lists finished tasks; reopen one', async () => {
 await step('CSV export downloads a file with every task', async () => {
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
-    (async () => { await page.getByRole('button', { name: 'Download and restore' }).click(); await page.getByRole('menuitem', { name: 'Export tasks as CSV' }).click() })(),
+    (async () => { await page.getByRole('button', { name: 'Back up and export' }).click(); await page.getByRole('menuitem', { name: 'Export tasks as CSV' }).click() })(),
   ])
   const csv = await readFile(await dl.path(), 'utf8')
   const total = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').count(); g.onsuccess = () => r(g.result) } }))

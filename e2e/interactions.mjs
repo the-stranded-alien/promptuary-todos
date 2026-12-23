@@ -3,10 +3,11 @@ import { chromium } from 'playwright-core'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
 const BASE_ORIGIN = () => new URL(BASE).origin
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ executablePath: CHROME, headless: true })
+const CHROME = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
+const browser = await chromium.launch({ ...CHROME, headless: true })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true })
 const page = await ctx.newPage()
+page.setDefaultTimeout(10000)
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -39,17 +40,17 @@ await check('icon-only buttons all have aria-label and tooltip', async () => {
 })
 
 await check('header menu: keyboard, on screen, Escape returns focus', async () => {
-  const btn = page.getByRole('button', { name: 'Download and restore' })
+  const btn = page.getByRole('button', { name: 'Back up and export' })
   await btn.focus(); await page.keyboard.press('Enter')
   await page.getByRole('menu').waitFor()
   assert(await btn.getAttribute('aria-expanded') === 'true', 'aria-expanded not true')
   assert(await onScreen('[role=menu]'), 'menu off screen')
-  assert((await active()).startsWith('Download backup'), 'first item not focused: ' + await active())
+  assert((await active()).startsWith('Back up'), 'first item not focused: ' + await active())
   await page.keyboard.press('ArrowDown'); assert((await active()).startsWith('Export tasks'), 'ArrowDown failed')
   await page.keyboard.press('End'); assert((await active()).startsWith('Restore'), 'End failed')
   await page.keyboard.press('Escape')
   assert(await page.getByRole('menu').count() === 0, 'menu still open')
-  assert(await active() === 'Download and restore', 'focus not returned: ' + await active())
+  assert(await active() === 'Back up and export', 'focus not returned: ' + await active())
 })
 
 await check('sort menu changes sort and marks the choice', async () => {
@@ -262,14 +263,23 @@ await check('backup → restore → Undo round trip', async () => {
   await page.mouse.click(700, 700)
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
-    (async () => { await page.getByRole('button', { name: 'Download and restore' }).click(); await page.getByRole('menuitem', { name: /Download backup/ }).click() })(),
+    (async () => { await page.getByRole('button', { name: 'Back up and export' }).click(); await page.getByRole('menuitem', { name: /Back up/ }).click() })(),
   ])
   const backup = JSON.parse(await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8'))
   assert(backup.format === 'todos-backup' && backup.tasks.length > 0, 'bad backup file')
-  assert(dl.suggestedFilename().startsWith('todos-backup-'), 'file name: ' + dl.suggestedFilename())
+  assert(dl.suggestedFilename().startsWith('promptuary-todos-backup-'), 'file name: ' + dl.suggestedFilename())
   const before = await page.locator('.task-title').count()
   const small = { ...backup, tasks: [{ id: 'only', title: 'Only restored task', tags: [], order: 1, createdAt: 1, updatedAt: 1 }] }
   await page.setInputFiles('input[type=file]', { name: 'small.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(small)) })
+  const ask = page.getByRole('dialog', { name: 'Restore this backup?' })
+  await ask.getByText('1 task,').waitFor()
+  await ask.getByRole('button', { name: 'Add to what’s here' }).click()
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: 3000 })
+  assert(await page.locator('.task-title').count() === before + 1, 'adding lost something')
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ state: 'detached', timeout: 3000 })
+  await page.setInputFiles('input[type=file]', { name: 'small.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(small)) })
+  await ask.getByRole('button', { name: 'Replace everything' }).click()
   await page.locator('.task-title', { hasText: 'Only restored task' }).waitFor({ timeout: 3000 })
   assert(await page.locator('.task-title').count() === 1, 'restore did not replace data')
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
@@ -383,6 +393,86 @@ await check('help: search filters topics and highlights matches', async () => {
   await page.keyboard.type('zzqq')
   await dlg.getByText('No help topics match.').waitFor()
   await page.keyboard.press('Escape')
+})
+
+await check('settings: delete everything asks first, and Undo works inside the dialog', async () => {
+  await page.mouse.click(700, 700)
+  const before = await page.locator('.task-title').count()
+  await page.keyboard.press('Control+,')
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  await dlg.getByRole('tab', { name: 'Storage' }).click()
+  await dlg.getByRole('button', { name: 'Delete…' }).click()
+  const ask = page.getByRole('dialog', { name: 'Delete everything?' })
+  await ask.waitFor()
+  assert(await active() === 'Cancel', 'Cancel not focused: ' + await active())
+  await ask.getByRole('button', { name: 'Delete everything' }).click()
+  await dlg.getByText('Everything was deleted.').waitFor({ timeout: 3000 })
+  assert(await page.locator('.task-title').count() === 0, 'tasks left')
+  await dlg.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await page.keyboard.press('Escape')
+  await page.locator('.task-title').first().waitFor({ timeout: 3000 })
+  assert(await page.locator('.task-title').count() === before, 'undo did not bring everything back')
+})
+
+await check('two tabs: settings follow, and undo keeps what the other tab changed', async () => {
+  await quick.fill('Shared task'); await quick.press('Enter')
+  await page.locator('.task-title', { hasText: 'Shared task' }).waitFor()
+  await saved(page, 1); await page.waitForTimeout(300)
+  const other = await ctx.newPage()
+  await other.goto(BASE)
+  await other.locator('.task-title', { hasText: 'Shared task' }).waitFor()
+  await other.getByRole('button', { name: /^Switch to dark theme$/ }).click()
+  await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: 2000 })
+  await other.getByRole('button', { name: /^Switch to light theme$/ }).click()
+  // Rename here, set a priority there, then undo the rename here
+  await page.locator('.task-title', { hasText: 'Shared task' }).focus()
+  await page.keyboard.press('F2'); await page.keyboard.press('Control+a'); await page.keyboard.type('Renamed task'); await page.keyboard.press('Enter')
+  await other.locator('.task-title', { hasText: 'Renamed task' }).click({ button: 'right' })
+  await other.getByRole('menuitem', { name: /High/ }).or(other.getByRole('menuitemradio', { name: /High/ })).first().click()
+  await page.waitForTimeout(400)
+  await page.mouse.click(700, 700); await page.keyboard.press('Control+z')
+  await other.locator('.task-title', { hasText: 'Shared task' }).waitFor({ timeout: 3000 })
+  const priority = await page.evaluate(() => new Promise(res => { const q = indexedDB.open('todos-db'); q.onsuccess = () => { const g = q.result.transaction('tasks').objectStore('tasks').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.find(t => t.title === 'Shared task').priority) } } }))
+  assert(priority === 3, 'the other tab’s priority was lost: ' + priority)
+  await other.close()
+})
+
+await check('words typed in quick add survive a change of view', async () => {
+  await quick.fill('Half a thought')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('todos:set-view', { detail: 'today' })))
+  await page.getByRole('heading', { level: 1, name: 'Today' }).waitFor()
+  assert(await quick.inputValue() === 'Half a thought', 'lost: ' + await quick.inputValue())
+  await quick.fill('')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('todos:set-view', { detail: 'inbox' })))
+})
+
+await check('names: tab titles, home link; nothing new shown to a first visitor', async () => {
+  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: 2000 })
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('todos:set-view', { detail: 'plan' })))
+  await page.waitForFunction(() => document.title === 'My day · Todos', null, { timeout: 2000 })
+  await page.getByRole('link', { name: 'Promptuary Todos, home' }).click()
+  await page.waitForFunction(() => document.title === 'Todos', null, { timeout: 2000 })
+  assert(await page.locator('.whats-new').count() === 0, 'What’s new shown on a first visit')
+})
+
+await check('what’s new: once, after an update', async () => {
+  await page.evaluate(() => localStorage.setItem('todos-last-version', '"0.2.0"'))
+  await page.reload(); await quick.waitFor()
+  await page.getByRole('complementary', { name: /What’s new/ }).getByRole('button', { name: 'See all versions' }).click()
+  assert(await page.getByRole('tab', { name: 'Versions' }).getAttribute('aria-selected') === 'true', 'Versions not open')
+  await page.reload(); await quick.waitFor()
+  assert(await page.locator('.whats-new').count() === 0, 'shown twice')
+})
+
+await check('a change that can’t be saved says so, and quick add keeps the words', async () => {
+  const p = await ctx.newPage()
+  await p.addInitScript(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { if (v?.title === 'Too much') throw new DOMException('full', 'QuotaExceededError'); return put.apply(this, arguments) } })
+  await p.goto(BASE)
+  const q = p.getByRole('textbox', { name: 'Quick add task' })
+  await q.fill('Too much'); await q.press('Enter')
+  await p.getByRole('status').getByText('storage is full').waitFor({ timeout: 3000 })
+  assert(await q.inputValue() === 'Too much', 'words lost: ' + await q.inputValue())
+  await p.close()
 })
 
 // ── Trash and history ────────────────────────────────────
@@ -861,7 +951,7 @@ await check('phone: task details open as a full-screen sheet and close', async (
 })
 
 await check('phone: dialogs and menus fit on screen', async () => {
-  await phone.getByRole('button', { name: 'Download and restore' }).click()
+  await phone.getByRole('button', { name: 'More', exact: true }).click()
   const m = await phone.getByRole('menu').boundingBox()
   assert(m.x >= 0 && m.x + m.width <= 390, 'menu off screen')
   await phone.keyboard.press('Escape')

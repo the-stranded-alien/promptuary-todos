@@ -11,13 +11,14 @@ import { IconButton } from './IconButton.jsx'
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export const Dialog = ({
-  title, onClose, children, footer, size = 'sm', initialFocus, canClose,
+  title, note, onClose, children, footer, size = 'sm', initialFocus, canClose,
   hideHeader = false, placement = 'center', className = '',
 }) => {
   const id = useId()
   const ref = useRef(null)
 
   useDialogKeys(onClose, {
+    box: ref,
     canClose,
     focus: () => {
       const box = ref.current
@@ -53,7 +54,10 @@ export const Dialog = ({
           <h2 id={id} className="sr-only">{title}</h2>
         ) : (
           <div className="dialog-head">
-            <h2 id={id} className="dialog-title">{title}</h2>
+            <div>
+              <h2 id={id} className="dialog-title">{title}</h2>
+              {note && <p className="dialog-note">{note}</p>}
+            </div>
             <IconButton label="Close" icon={X} onClick={onClose} tooltipAlign="end" />
           </div>
         )}

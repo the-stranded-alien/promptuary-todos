@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { THEMES, nextTheme, availableThemes, htmlClassesFor, ALL_THEME_CLASSES } from './themes.js'
 
 describe('themes', () => {
-  it('cycles through base themes only unless extras are on', () => {
+  it('switches light and dark, and steps through every theme when extras are on', () => {
     expect(availableThemes(false).map(t => t.id)).toEqual(['light', 'dark', 'sepia'])
-    expect(nextTheme('sepia', false)).toBe('light')
+    expect(nextTheme('light', false)).toBe('dark')
+    expect(nextTheme('dark', false)).toBe('light')
+    expect(nextTheme('sepia', false)).toBe('dark')
     expect(nextTheme('sepia', true)).toBe('ocean')
     expect(nextTheme('neon-rainbow', true)).toBe('light')
   })

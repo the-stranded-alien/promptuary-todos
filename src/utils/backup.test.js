@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { makeBackup, validateBackup, BACKUP_FORMAT } from './backup.js'
+import { makeBackup, mergeBackup, validateBackup, BACKUP_FORMAT } from './backup.js'
 
 const data = {
   tasks: [{ id: 't1', title: 'One' }, { id: 't2', title: 'Two', parentId: 't1' }],
@@ -39,5 +39,22 @@ describe('backup', () => {
     const r = validateBackup(raw)
     expect(r.ok).toBe(false)
     expect(r.error).toContain(msg)
+  })
+
+  it('still opens backups from before 0.3.0, and refuses another app’s', () => {
+    const old = { format: BACKUP_FORMAT, version: 2, app: 'Todos', exportedAt: '2026-12-22T10:00:00.000Z', ...data }
+    expect(validateBackup(old)).toMatchObject({ ok: true, at: Date.parse('2026-12-22T10:00:00.000Z') })
+    expect(validateBackup({ app: 'Promptuary Tasks', version: 1, tasks: [] }).error).toContain('different app')
+  })
+
+  it('adding a backup keeps the newer copy, brings back trashed tasks and deletes nothing', () => {
+    const empty = { projects: [], tags: [], lists: [], history: [], trash: [] }
+    const here = { ...empty, tasks: [{ id: 'a', title: 'new', updatedAt: 5, timerStartedAt: 1 }, { id: 'mine', title: 'Mine' }], trash: [{ id: 'gone', task: {} }, { id: 'other', task: {} }] }
+    const from = { ...empty, tasks: [{ id: 'a', title: 'old', updatedAt: 2 }, { id: 'gone', title: 'Back', timerStartedAt: 3 }], tags: [{ id: 'g', name: 'x' }] }
+    const m = mergeBackup(here, from)
+    expect(m.tasks.map(t => t.title)).toEqual(['new', 'Mine', 'Back'])
+    expect(m.tasks[2].timerStartedAt).toBeNull() // only one timer runs
+    expect(m.trash.map(t => t.id)).toEqual(['other'])
+    expect(m.tags).toHaveLength(1)
   })
 })

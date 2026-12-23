@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173'
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CHROME = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
 // A real (non-incognito) profile, so installability is judged like a normal window
+const DIST = process.env.DIST || 'dist' // this check rewrites sw.js, so run.mjs gives it its own copy
 const profile = mkdtempSync(join(tmpdir(), 'todos-pwa-'))
-const ctx = await chromium.launchPersistentContext(profile, { executablePath: CHROME, headless: true, viewport: { width: 1280, height: 860 } })
+const ctx = await chromium.launchPersistentContext(profile, { ...CHROME, headless: true, viewport: { width: 1280, height: 860 } })
 const page = ctx.pages()[0] ?? await ctx.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
@@ -42,7 +43,7 @@ await check('service worker controls the page and precaches the build', async ()
     const n = pre ? (await (await caches.open(pre)).keys()).length : 0
     return { controlled: !!navigator.serviceWorker.controller, pre, n }
   })
-  const manifest = JSON.parse(readFileSync('dist/precache-manifest.json', 'utf8'))
+  const manifest = JSON.parse(readFileSync(`${DIST}/precache-manifest.json`, 'utf8'))
   assert(info.controlled, 'not controlled')
   assert(info.pre === `todos-precache-${manifest.version}`, 'cache name ' + info.pre)
   assert(info.n === manifest.files.length, `precached ${info.n} of ${manifest.files.length}`)
@@ -61,9 +62,9 @@ await check('works offline: reload, fonts, add a task', async () => {
 
 await check('a new deploy shows an update notice and drops old caches', async () => {
   await page.evaluate(() => caches.open('todos-v1')) // leftover from the old worker
-  const original = readFileSync('dist/sw.js', 'utf8')
+  const original = readFileSync(`${DIST}/sw.js`, 'utf8')
   try {
-    writeFileSync('dist/sw.js', original.replace(/VERSION = '([a-f0-9]+)'/, "VERSION = 'test-deploy'"))
+    writeFileSync(`${DIST}/sw.js`, original.replace(/VERSION = '([a-f0-9]+)'/, "VERSION = 'test-deploy'"))
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update())
     await page.getByRole('status').getByText('Todos was updated').waitFor({ timeout: 8000 })
     assert(await page.getByRole('status').getByRole('button', { name: 'Reload' }).count() === 1, 'no Reload button')
@@ -77,7 +78,7 @@ await check('a new deploy shows an update notice and drops old caches', async ()
     assert(keys.includes('todos-precache-test-deploy'), 'new cache missing: ' + keys)
     assert(!keys.includes('todos-v1') && keys.filter(k => k.startsWith('todos-precache-')).length === 1, 'old caches kept: ' + keys)
   } finally {
-    writeFileSync('dist/sw.js', original)
+    writeFileSync(`${DIST}/sw.js`, original)
   }
 })
 

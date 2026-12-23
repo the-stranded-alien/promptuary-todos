@@ -62,7 +62,7 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
     const focusedAtSubmit = document.activeElement
     setValue('')
     setParsed(null)
-    await createTask({
+    const created = await createTask({
       title: p.title || value.trim(),
       priority: p.priority,
       dueDate,
@@ -73,7 +73,8 @@ export const QuickAdd = ({ inputRef, defaultProjectId, defaultDueDate, defaultPl
       projectId,
       tags: tagIds,
       order: Date.now(),
-    })
+    }).catch(() => null)
+    if (!created) { setValue(v => v || value); return } // not saved: give the words back
     const now = document.activeElement
     const modalOpen = !!document.querySelector('[aria-modal="true"]')
     if (!modalOpen && (now === focusedAtSubmit || now === document.body)) inputRef?.current?.focus()
